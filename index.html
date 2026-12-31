@@ -1,80 +1,1584 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Strive · Daily journal</title>
-<meta name="robots" content="noindex,nofollow">
-<link rel=manifest href=manifest.json>
-<link rel="apple-touch-icon" href="./icon.png"><meta name="theme-color" content="#12483b">
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f6f7f2;color:#183b31;font:15px/1.5 system-ui}header,.row,nav,button,.group{display:flex;align-items:center;gap:12px}header,.row{justify-content:space-between}header{background:white;padding:16px max(5%,calc(50% - 540px));border-bottom:1px solid #e5e9e2}strong{font:bold 32px Arial;letter-spacing:-2px}button{cursor:pointer;background:transparent;border:none;color:inherit;font:600 14px system-ui;padding:11px 14px;border-radius:14px;justify-content:center}button:hover,.active{background:#e5efe5}button:disabled{opacity:.35}.primary{background:#185341;color:white}.primary:hover{background:#326953}svg{width:20px;height:20px;vertical-align:middle;flex:none}main{max-width:1120px;margin:32px auto;padding:0 20px}h1,h2,p{margin:0}h1{font-size:34px;letter-spacing:-1.5px}h2{font-size:19px;letter-spacing:-.5px;margin-bottom:12px}small,p{color:#63746e;font-size:14px}section,.grid{margin:18px 0}section,article,dialog{background:white;border:1px solid #e4e8df;border-radius:23px;padding:24px;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}.hero{background:#12483b;color:white;position:relative;overflow:hidden;padding:32px}.hero>svg{position:absolute;inset:0;width:100%;height:100%}.hero div{position:relative}.big{font-size:56px;font-weight:650;letter-spacing:-3px}.hero small{color:#d2eadd}.line{height:8px;border-radius:9px;background:#eef1eb;overflow:hidden;margin:8px 0 15px}.line div{height:100%;border-radius:9px}.item{padding:12px 0;border-top:1px solid #edf0ea}.badge{display:inline-flex;border-radius:15px;background:var(--bg,#e4efe3);padding:12px;color:var(--fg,#306a50)}.coach{background:#e3eddb}.cards{grid-template-columns:repeat(4,1fr)}.cards button{background:white;border:1px solid #e1e7df;padding:18px;justify-content:flex-start;text-align:left;border-radius:19px}.cards button:hover{border-color:#6d9982}dialog{width:min(94%,470px);color:inherit}dialog::backdrop{background:#102c2580}input,select{display:block;width:100%;padding:11px;border-radius:10px;border:1px solid #cfdad1;font:16px system-ui;background:white;color:inherit}label{display:block;margin:12px 0}form>.primary{width:100%;margin-top:18px}.wrap{flex-wrap:wrap}.date{gap:0}.date button{padding:8px}a{color:inherit}.group{min-width:0}
-@media(max-width:820px){nav{position:fixed;bottom:0;left:0;right:0;z-index:3;background:white;justify-content:space-around;padding:7px 0 max(8px,env(safe-area-inset-bottom));gap:0;box-shadow:0 -2px 14px #1731240b}nav button{flex-direction:column;font-size:12px;gap:3px}main{margin:18px auto 105px;padding:0 14px}.grid{grid-template-columns:1fr;gap:12px}.cards{grid-template-columns:1fr 1fr}.cards button{padding:12px;gap:8px}.hero{padding:22px}.big{font-size:46px}section,article{padding:18px}h1{font-size:27px}.date{font-size:13px}header{padding:10px 14px}button{padding:10px}.badge{padding:9px}.row{gap:6px}.line{margin-bottom:10px}}
-</style>
-<header><strong><span style="color:#69a074">◢</span> strive</strong><nav id=nav></nav><div class=group id=actions></div></header>
-<main id=app></main><dialog id=modal></dialog>
-<script>
-const icons={"House":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"></path><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"></path></svg>","CookingPot":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 12h20\"></path><path d=\"M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8\"></path><path d=\"m4 8 16-4\"></path><path d=\"m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8\"></path></svg>","Activity":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"></path></svg>","ChartNoAxesCombined":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 16v5\"></path><path d=\"M16 14v7\"></path><path d=\"M20 10v11\"></path><path d=\"m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15\"></path><path d=\"M4 18v3\"></path><path d=\"M8 14v7\"></path></svg>","Settings":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"></path><circle cx=\"12\" cy=\"12\" r=\"3\"></circle></svg>","Plus":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path></svg>","ChevronLeft":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m15 18-6-6 6-6\"></path></svg>","ChevronRight":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 18 6-6-6-6\"></path></svg>","Droplets":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z\"></path><path d=\"M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97\"></path></svg>","Pill":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z\"></path><path d=\"m8.5 8.5 7 7\"></path></svg>","Moon":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"></path></svg>","Footprints":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z\"></path><path d=\"M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z\"></path><path d=\"M16 17h4\"></path><path d=\"M4 13h4\"></path></svg>","Sparkles":"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"></path><path d=\"M20 3v4\"></path><path d=\"M22 5h-4\"></path><path d=\"M4 17v2\"></path><path d=\"M5 18H3\"></path></svg>"}
-const I=k=>icons[k]||'', B=(t,f,c='')=>'<button type=button class="'+c+'" onclick="'+f+'">'+t+'</button>', E=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
-const today=()=>new Date(Date.now()+10800000).toISOString().slice(0,10), shift=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
-let day=today(),page=0
-// name, base quantity, unit, energy, protein, carbs, fat
-const defaults=[['Sardines · drained',90,'g',200,20,0,14],['Whole milk',250,'ml',153,8,12,8],['Egg',1,'egg',72,6.3,.4,4.8],['Rice · cooked',100,'g',130,2.7,28,.3],['Gari · dry',100,'g',360,1,88,.5],['Palm oil',10,'g',90,0,0,10],['Apple',150,'g',78,.4,21,.3],['Black coffee',1,'cup',3,.3,0,0],['Beans · cooked',100,'g',127,8.7,23,.5],['Plantain · boiled',100,'g',116,.8,31,.2],['Cooking oil',100,'ml',810,0,0,90],['Flour',100,'g',364,10,76,1],['Groundnuts · raw',100,'g',567,26,16,49],['Cabbage',100,'g',25,1,6,.1]]
-let db=JSON.parse(localStorage.strive||'null')||{food:defaults,logs:[],stock:{},goals:[2400,160,260,80],budget:{}}
-const save=()=>{localStorage.strive=JSON.stringify(db);modal.close();render()}, rounding=n=>Math.round(n*10)/10, fmt=n=>Math.round(n).toLocaleString('en-US'),sum=(a,k)=>a.reduce((s,l)=>s+(l[k]||0),0), names=['Energy','Protein','Carbs','Fat'],colors=['#aecf73','#499873','#e2aa54','#ab92c9'],badge=(i,b,f)=>'<span class=badge style="--bg:'+b+';--fg:'+f+'">'+I(i)+'</span>'
-function show(title,body,fn,submit='Save'){
-modal.innerHTML='<div class=row><h2>'+title+'</h2>'+B('Close','modal.close()')+'</div><form>'+body+(fn?'<button class=primary>'+submit+'</button>':'')+'</form>'
-modal.querySelector('form').onsubmit=e=>{e.preventDefault();fn(Object.fromEntries(new FormData(e.target)))}
-modal.showModal()}
-const field=(label,key,v='',min=0)=>'<label>'+label+'<input required name="'+key+'" type=number step=any min="'+min+'" value="'+v+'"></label>',txt=(label,k)=>'<label>'+label+'<input required maxlength=80 name='+k+'></label>',select=(label,k,a)=>'<label>'+label+'<select name='+k+'>'+a.map((x,i)=>'<option value='+i+'>'+E(x)+'</option>').join('')+'</select></label>', macros=a=>names.map((n,i)=>field(n+(i?' (g)':' (kcal)'),i,a?.[i]??'',a?1:0)).join(''),nums=o=>names.map((_,i)=>+o[i])
-function add(l){db.logs.push({...l,d:day});save()}
-function product(){show('New food',txt('Name and brand','n')+txt('Unit, e.g. g, ml or tin','u')+field('Label serving size','q',100,.01)+macros()+ '<p>Enter values for the label serving. For USN Kenya, check your tub for the full macros per 45 g (reported protein 21 g).</p>',o=>{db.food.push([o.n,+o.q,o.u,...nums(o)]);save()})}
-const choices=()=>db.food.map(([n,q,u])=>n+' · '+rounding(q)+' '+u)
-function food(i=0,mode=0){
-show(['Log food','Add groceries','Remove stock'][mode],select('Food','i',choices())+'<p id=info></p>'+field('Quantity in selected unit','q','',.01)+(mode===1?field('Total paid (KSh)','cost',0):mode===2?select('Reason','why',['Shared','Waste','Correction']):select('Source','source',['Home','Away from home'])+select('Hunger before eating','h',['Skip','Low','Moderate','High']))+B('＋ New food','product()'),o=>{
-let j=+o.i,q=+o.q,[n,b,u,...m]=db.food[j],s=db.stock[j],delta=0
-if(mode===1)delta=q
-else if(mode===2||(!+o.source&&s!=null)){if((s||0)<q)return alert('Insufficient tracked stock. Add groceries first.');delta=-q}
-if(delta)db.stock[j]=rounding((s||0)+delta)
-add({name:n+' · '+q+' '+u+(mode===2?' · '+['Shared','Waste','Correction'][o.why]:''),j,delta,cost:+o.cost||0,type:mode?'stock':'meal',m:mode?null:m.map(v=>v*q/b),h:+o.h||0})})
-let f=modal.querySelector('form'),s=f.elements.i;s.value=i;s.onchange=()=>{let [n,b,u,k,p,c,t]=db.food[s.value];f.elements.q.value=b;document.querySelector('#info').textContent=k.toFixed(0)+' kcal · '+rounding(p)+' g protein per '+rounding(b)+' '+u+' · Stock '+(db.stock[s.value]??'untracked')+(s.value==='0'?' · 510 mg sodium per 90 g. Log extra packing oil separately.':'')};s.onchange()}
-function batch(){
-let list=()=>'<div class=item>'+select('Ingredient','i',choices())+field('Amount used in selected unit','q',0)+'</div>'
-show('Cook a batch',txt('Recipe name','n')+'<p>Use zero for unused rows. Tracked ingredients will be deducted once.</p><div id=ingredients>'+list()+list()+'</div>'+B('＋ Ingredient',"document.querySelector('#ingredients').insertAdjacentHTML('beforeend',ingredientRow())")+field('Finished weight without pot (g)','w','',1),o=>{
-let fd=new FormData(modal.querySelector('form')),used={},m=[0,0,0,0]
-fd.getAll('i').forEach((j,i)=>{let q=+fd.getAll('q')[i];if(q)used[j]=(used[j]||0)+q})
-if(!Object.keys(used).length)return alert('Enter ingredient quantities.')
-for(let j in used){if(db.stock[j]!=null&&db.stock[j]<used[j])return alert('Insufficient '+db.food[j][0]);let a=db.food[j];m=m.map((v,k)=>v+a[k+3]*used[j]/a[1])}
-for(let j in used)if(db.stock[j]!=null)db.stock[j]-=used[j]
-let j=db.food.push([o.n+' · '+day,100,'g',...m.map(v=>v*100/o.w)])-1;db.stock[j]=+o.w;add({type:'batch',name:o.n+' · '+o.w+' g',used})})
-window.ingredientRow=list}
-function quick(k){
-if(k==='walk')return show('Activity',select('Session','s',['Walk','Swim','Gym','Run'])+field('Minutes','t','',1)+field('Distance (km)','km',0),o=>add({name:['Walk','Swim','Gym','Run'][o.s]+' · '+o.t+' min · '+o.km+' km',type:k,t:+o.t}))
-if(k==='outside')return show('Estimated meal',txt('Meal','n')+macros(),o=>add({name:o.n+' · estimated',type:'meal',m:nums(o)}))
-if(k==='body')return show('Body check-in',select('Measurement','s',['Weight (kg)','Waist (cm)','Hip (cm)','Thigh (cm)'])+field('Reading','v','',.1),o=>add({type:k,name:['Weight','Waist','Hip','Thigh'][o.s]+' · '+o.v+(+o.s?' cm':' kg'),weight:+o.s?0:+o.v}))
-if(k==='creatine')return show('Creatine',B(logs().some(l=>l.type===k)?'Undo today’s dose':'Confirm 5 g taken','dose()','primary'))
-show(k==='water'?'Water (ml)':'Sleep (hours)',field('Amount','v',k==='water'?250:7,.1),o=>add({type:k,[k]:+o.v,name:k==='water'?o.v+' ml water':o.v+' h sleep'}))}
-const logs=()=>db.logs.filter(l=>l.d===day),dose=()=>{let l=logs().find(l=>l.type==='creatine');if(l)remove(db.logs.indexOf(l));else add({type:'creatine',name:'Creatine · 5 g'})}
-function remove(i){let l=db.logs[i];if(l.delta){if(db.stock[l.j]<l.delta)return alert('Stock already used.');db.stock[l.j]-=l.delta}db.logs.splice(i,1);save()}
-function entries(a){return a.slice().reverse().map(l=>'<div class="row item"><div>'+E(l.name)+'<br><small>'+l.d+(l.m?' · '+fmt(l.m[0])+' kcal · '+rounding(l.m[1])+' g protein':'')+(l.cost?' · KSh '+l.cost:'')+'</small></div>'+(l.type==='batch'?'':B('Undo','remove('+db.logs.indexOf(l)+')'))+'</div>').join('')||'<p>No entries yet.</p>'}
-const month=()=>day.slice(0,7),budget=()=>db.budget[month()]??4000
-function settings(){show('Daily targets',macros(db.goals)+field('Grocery allowance · '+month()+' (KSh)','budget',budget())+'<p>Stored in this browser only. Backups include private measurements. Keep them secure.</p>'+B('Export backup','backup()')+'<label>Restore backup<input type=file accept=".json" onchange="restore(this)"></label>',o=>{db.goals=nums(o);db.budget[month()]=+o.budget;save()})}
-function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)]));a.download='Strive-'+today()+'.json';a.click()}
-async function restore(el){try{let data=JSON.parse(await el.files[0].text());if(!Array.isArray(data.logs)||!Array.isArray(data.food)||!data.goals||!data.stock||!data.budget)throw Error();if(!data.goals.every(Number.isFinite)||!Object.values(data.budget).every(Number.isFinite)||!data.food.every(a=>a.length===7&&a.slice(3).every(Number.isFinite)&&Number.isFinite(a[1]))||data.logs.some(l=>!/^\d{4}-\d{2}-\d{2}$/.test(l.d)||['cost','water','sleep','t','delta'].some(k=>l[k]!=null&&!Number.isFinite(l[k]))))throw Error();if(confirm('Replace local data with this trusted Strive backup?')){db=data;save()}}catch{alert('Choose a valid Strive backup.')}}
-function go(i){page=i;render();scrollTo(0,0)}
-function change(n){day=shift(day,n);render()}
-const bar=(v,g,c)=>'<div class=line><div style="background:'+c+';width:'+Math.min(100,v/g*100)+'%"></div></div>'
-function render(){
-let titles=['Today','Kitchen','Activity','Progress'],a=logs(),week=db.logs.filter(l=>l.d<=day&&l.d>shift(day,-7)),total=(a,i)=>a.reduce((s,l)=>s+(l.m?.[i]||0),0),m=names.map((_,i)=>total(a,i)),g=db.goals,left=g[0]-m[0],spent=sum(db.logs.filter(l=>l.d.startsWith(month())),'cost'),days=new Set(week.filter(l=>l.m).map(l=>l.d)).size
-nav.innerHTML=titles.map((t,i)=>B(I(['House','CookingPot','Activity','ChartNoAxesCombined'][i])+t,'go('+i+')',page===i?'active':'')).join('')
-actions.innerHTML=B(I('Settings')+'<span hidden>Settings</span>','settings()')+B(I('Plus')+'Log food','food()','primary')
-actions.firstChild.title='Settings'
-app.innerHTML='<div class=row><h1>'+titles[page]+'</h1><div class="group date">'+B(I('ChevronLeft'),'change(-1)')+new Date(day).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+(day<today()?B(I('ChevronRight'),'change(1)'):'')+'</div></div>'
-if(!page){
-let idea=[[0,3],[2,9],[8,3],[1,6]].find(pair=>pair.every(i=>db.stock[i]>=db.food[i][1]))
-app.innerHTML+='<div class=grid><article class=hero><svg viewBox="0 0 560 260" preserveAspectRatio="none"><rect width="560" height="260" fill="#12483b"/><circle cx="462" cy="80" r="42" fill="#f5ce81"/><path fill="#578c71" d="M180 260L385 109 411 119 493 65 560 115V260"/><path fill="#36735b" d="M130 260L352 140 397 156 466 113 560 167V260"/><path fill="#235c49" d="M0 260Q174 240 350 186T560 140V260"/><path fill="#0d392f" d="M0 250Q300 205 360 222T560 170V260H0"/><path fill="#0d392f" transform="translate(366 233) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(373 232.93194444444444) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(380 232.7277777777778) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(387 232.3875) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(394 231.9111111111111) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(401 231.29861111111111) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(408 230.55) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(415 229.6652777777778) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(422 228.64444444444445) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(429 227.4875) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(436 226.19444444444446) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(443 224.76527777777778) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(450 223.2) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(457 221.4986111111111) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(464 219.6611111111111) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(471 217.6875) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(478 215.57777777777778) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(485 213.33194444444445) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(492 210.95) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(499 208.43194444444444) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(506 205.77777777777777) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(513 202.9875) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(520 200.0611111111111) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(527 196.9986111111111) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(534 193.8) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(541 190.46527777777777) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(548 186.99444444444444) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(555 183.3875) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(562 179.64444444444445) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/></svg><div><b>Daily energy</b><br><span class=big>'+fmt(Math.abs(left))+'</span> kcal '+(left>=0?'left':'over')+'<br><small>'+fmt(m[0])+' eaten &nbsp; / &nbsp; '+fmt(g[0])+' goal</small></div></article><article><h2>Macronutrients</h2>'+names.slice(1).map((n,j)=>{let i=j+1;return '<div class=row><b>'+n+'</b><small>'+rounding(m[i])+' / '+g[i]+' g</small></div>'+bar(m[i],g[i],colors[i])}).join('')+'</article></div><h2>Daily essentials</h2><div class="grid cards">'+[['Water','water','Droplets',sum(a,'water')+' ml','#e2f1fd','#3074a1'],['Creatine','creatine','Pill',a.some(l=>l.type==='creatine')?'5 g taken':'Log 5 g','#f9ecd1','#b07824'],['Sleep','sleep','Moon',sum(a,'sleep')+' hours','#eee7fc','#7854ae'],['Movement','walk','Footprints',sum(a,'t')+' min','#dcefe3','#377351']].map(([t,k,i,v,b,f])=>B(badge(i,b,f)+'<div>'+t+'<br><small>'+v+'</small></div>',"quick('"+k+"')")).join('')+'</div><div class=grid><article><div class=row><h2>Food diary</h2>'+B('＋ Estimate',"quick('outside')")+'</div>'+entries(a.filter(l=>l.m))+'</article><article class=coach><h2>'+I('Sparkles')+' &nbsp; Strive coach</h2>'+(idea?'In your kitchen, try '+idea.map(i=>choices()[i]).join(' with ')+'. That combination provides about '+rounding(idea.reduce((s,i)=>s+db.food[i][4],0))+' g protein.':m[1]>=g[1]?'You’ve reached your protein goal. Check how hungry you feel before deciding your next portion.':'One drained tin of your sardines provides 20 g protein and 200 kcal. Add stock to your kitchen for suggestions from what you have.')+B('View kitchen →','go(1)')+'</article></div><section><h2>Habit log</h2>'+entries(a.filter(l=>['water','sleep','creatine'].includes(l.type)))+'</section>'
-}
-if(page===1)app.innerHTML+='<section><div class=row><h2>Groceries · '+month()+'</h2>'+B('Edit','settings()')+'</div>KSh '+fmt(spent)+' spent of '+fmt(budget())+bar(spent,budget(),colors[1])+'KSh '+fmt(Math.abs(budget()-spent))+(spent>budget()?' over':' left')+'</section><div class="group wrap">'+B('＋ Groceries','food(0,1)','primary')+B('Cook batch','batch()')+B('Share or discard','food(0,2)')+B('New food','product()')+'</div><section><h2>Pantry & food library</h2><p>Stock tracking starts with a purchase. Generic foods are estimates. Sardines use your label.</p>'+db.food.map(([n,q,u,k,p],i)=>'<div class="item row"><div><b>'+E(n)+'</b> · '+(db.stock[i]==null?'—':rounding(db.stock[i])+' '+E(u))+'<br><small>'+fmt(k)+' kcal · '+rounding(p)+' g protein per '+q+' '+E(u)+'</small></div>'+B('Log','food('+i+')')+'</div>').join('')+'</section><section><h2>Kitchen history</h2>'+entries(db.logs.filter(l=>['stock','batch'].includes(l.type)))+'</section>'
-if(page===2)app.innerHTML+='<section><h2>Last seven days</h2>'+sum(week,'t')+' minutes of activity'+B('＋ Add session',"quick('walk')",'primary')+entries(week.filter(l=>l.type==='walk'))+'</section>'
-if(page===3)app.innerHTML+='<section><h2>Seven-day review</h2><p>'+days+' days with food entries · '+(days?fmt(total(week,0)/days)+' kcal and '+fmt(total(week,1)/days)+' g protein per logged day':'Log meals to see averages')+'</p>'+Array.from({length:7},(_,i)=>{let d=shift(day,i-6),v=total(week.filter(l=>l.d===d),0);return d+' · '+(v?fmt(v)+' kcal':'—')+bar(v,g[0],colors[1])}).join('')+'</section><section><h2>Body measurements</h2>'+B('＋ Check in',"quick('body')",'primary')+entries(db.logs.filter(l=>l.type==='body'))+'</section>'
-}
-let current=today()
-setInterval(()=>{if(today()!==current&&!modal.open){if(day===current)day=today();current=today();render()}},15000)
-render()
-if(location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js')
-</script></html>
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Strive · Daily journal</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="./icon.png" /><meta
+    name="theme-color"
+    content="#12483b"
+  />
+  <style>
+    [hidden]{display:none!important}
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f7f2;
+      color: #183b31;
+      font: 15px/1.5 system-ui;
+    }
+    header,
+    .row,
+    nav,
+    button,
+    .group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      background: white;
+      padding: 16px max(5%, calc(50% - 540px));
+      border-bottom: 1px solid #e5e9e2;
+    }
+    strong {
+      font: bold 32px Arial;
+      letter-spacing: -2px;
+    }
+    button {
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font: 600 14px system-ui;
+      padding: 11px 14px;
+      border-radius: 14px;
+      justify-content: center;
+    }
+    button:hover,
+    .active {
+      background: #e5efe5;
+    }
+    button:disabled {
+      opacity: 0.35;
+    }
+    .primary {
+      background: #185341;
+      color: white;
+    }
+    .primary:hover {
+      background: #326953;
+    }
+    svg {
+      width: 20px;
+      height: 20px;
+      vertical-align: middle;
+      flex: none;
+    }
+    main {
+      max-width: 1120px;
+      margin: 32px auto;
+      padding: 0 20px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 34px;
+      letter-spacing: -1.5px;
+    }
+    h2 {
+      font-size: 19px;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+    }
+    small,
+    p {
+      color: #63746e;
+      font-size: 14px;
+    }
+    section,
+    .grid {
+      margin: 18px 0;
+    }
+    section,
+    article,
+    dialog {
+      background: white;
+      border: 1px solid #e4e8df;
+      border-radius: 23px;
+      padding: 24px;
+      overflow-wrap: anywhere;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 18px;
+    }
+    .hero {
+      background: #12483b;
+      color: white;
+      position: relative;
+      overflow: hidden;
+      padding: 32px;
+    }
+    .hero > svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .hero div {
+      position: relative;
+    }
+    .big {
+      font-size: 56px;
+      font-weight: 650;
+      letter-spacing: -3px;
+    }
+    .hero small {
+      color: #d2eadd;
+    }
+    .line {
+      height: 8px;
+      border-radius: 9px;
+      background: #eef1eb;
+      overflow: hidden;
+      margin: 8px 0 15px;
+    }
+    .line div {
+      height: 100%;
+      border-radius: 9px;
+    }
+    .item {
+      padding: 12px 0;
+      border-top: 1px solid #edf0ea;
+    }
+    .badge {
+      display: inline-flex;
+      border-radius: 15px;
+      background: var(--bg, #e4efe3);
+      padding: 12px;
+      color: var(--fg, #306a50);
+    }
+    .coach {
+      background: #e3eddb;
+    }
+    .cards {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .cards button {
+      background: white;
+      border: 1px solid #e1e7df;
+      padding: 18px;
+      justify-content: flex-start;
+      text-align: left;
+      border-radius: 19px;
+    }
+    .cards button:hover {
+      border-color: #6d9982;
+    }
+    dialog {
+      width: min(94%, 470px);
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #102c2580;
+    }
+    input,
+    select {
+      display: block;
+      width: 100%;
+      padding: 11px;
+      border-radius: 10px;
+      border: 1px solid #cfdad1;
+      font: 16px system-ui;
+      background: white;
+      color: inherit;
+    }
+    label {
+      display: block;
+      margin: 12px 0;
+    }
+    form > .primary {
+      width: 100%;
+      margin-top: 18px;
+    }
+    .wrap {
+      flex-wrap: wrap;
+    }
+    .date {
+      gap: 0;
+    }
+    .date button {
+      padding: 8px;
+    }
+    a {
+      color: inherit;
+    }
+    .group {
+      min-width: 0;
+    }
+    @media (max-width: 820px) {
+      nav {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 3;
+        background: white;
+        justify-content: space-around;
+        padding: 7px 0 max(8px, env(safe-area-inset-bottom));
+        gap: 0;
+        box-shadow: 0 -2px 14px #1731240b;
+      }
+      nav button {
+        flex-direction: column;
+        font-size: 12px;
+        gap: 3px;
+      }
+      main {
+        margin: 18px auto 105px;
+        padding: 0 14px;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .cards {
+        grid-template-columns: 1fr 1fr;
+      }
+      .cards button {
+        padding: 12px;
+        gap: 8px;
+      }
+      .hero {
+        padding: 22px;
+      }
+      .big {
+        font-size: 46px;
+      }
+      section,
+      article {
+        padding: 18px;
+      }
+      h1 {
+        font-size: 27px;
+      }
+      .date {
+        font-size: 13px;
+      }
+      header {
+        padding: 10px 14px;
+      }
+      button {
+        padding: 10px;
+      }
+      .badge {
+        padding: 9px;
+      }
+      .row {
+        gap: 6px;
+      }
+      .line {
+        margin-bottom: 10px;
+      }
+    }
+    .tabs {
+      margin-top: 16px;
+      gap: 3px;
+    }
+    .tabs button {
+      padding: 10px 8px;
+    }
+    .line {
+      min-width: 60px;
+    }
+    .cards .line {
+      margin: 3px 0;
+    }
+    dialog {
+      max-height: 90dvh;
+    }
+    dialog label {
+      overflow-wrap: anywhere;
+    }
+    summary {
+      cursor: pointer;
+    }
+    .item select {
+      max-width: 100%;
+    }
+    @media (max-width: 470px) {
+      .cards button {
+        padding: 10px 6px;
+      }
+      .cards small {
+        font-size: 12px;
+      }
+      .tabs button {
+        font-size: 13px;
+      }
+      .tabs {
+        justify-content: space-between;
+      }
+    }
+  </style>
+  <header>
+    <strong><span style="color: #69a074">◢</span> strive</strong>
+    <nav id="nav"></nav>
+    <div class="group" id="actions"></div>
+  </header>
+  <main id="app"></main>
+  <dialog id="modal"></dialog>
+  <script>
+    const icons = {
+      House:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>',
+      CookingPot:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h20"></path><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"></path><path d="m4 8 16-4"></path><path d="m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8"></path></svg>',
+      Activity:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"></path></svg>',
+      ChartNoAxesCombined:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16v5"></path><path d="M16 14v7"></path><path d="M20 10v11"></path><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"></path><path d="M4 18v3"></path><path d="M8 14v7"></path></svg>',
+      Settings:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
+      Plus: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>',
+      ChevronLeft:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>',
+      ChevronRight:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>',
+      Droplets:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"></path><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"></path></svg>',
+      Pill: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"></path><path d="m8.5 8.5 7 7"></path></svg>',
+      Moon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>',
+      Footprints:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"></path><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"></path><path d="M16 17h4"></path><path d="M4 13h4"></path></svg>',
+      Sparkles:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path><path d="M4 17v2"></path><path d="M5 18H3"></path></svg>',
+    };
+    const I = (k) => icons[k] || "",
+      B = (t, f, c = "") =>
+        '<button type=button class="' +
+        c +
+        '" onclick="' +
+        f +
+        '">' +
+        t +
+        "</button>",
+      E = (s) =>
+        String(s)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll('"', "&quot;");
+    const today = () =>
+        new Date(Date.now() + 10800000).toISOString().slice(0, 10),
+      shift = (d, n) =>
+        new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10);
+    let day = today(),
+      page = 0;
+    // name, base quantity, unit, energy, protein, carbs, fat
+    const defaults = [
+      ["Sardines · drained", 90, "g", 200, 20, 0, 14],
+      ["Whole milk", 250, "ml", 153, 8, 12, 8],
+      ["Egg", 1, "egg", 72, 6.3, 0.4, 4.8],
+      ["Rice · cooked", 100, "g", 130, 2.7, 28, 0.3],
+      ["Gari · dry", 100, "g", 360, 1, 88, 0.5],
+      ["Palm oil", 10, "g", 90, 0, 0, 10],
+      ["Apple", 150, "g", 78, 0.4, 21, 0.3],
+      ["Black coffee", 1, "cup", 3, 0.3, 0, 0],
+      ["Beans · cooked", 100, "g", 127, 8.7, 23, 0.5],
+      ["Plantain · boiled", 100, "g", 116, 0.8, 31, 0.2],
+      ["Cooking oil", 100, "ml", 810, 0, 0, 90],
+      ["Flour", 100, "g", 364, 10, 76, 1],
+      ["Groundnuts · raw", 100, "g", 567, 26, 16, 49],
+      ["Cabbage", 100, "g", 25, 1, 6, 0.1],
+    ];
+    let db = JSON.parse(localStorage.strive || "null") || {
+      food: defaults,
+      logs: [],
+      stock: {},
+      goals: [2400, 160, 260, 80],
+      budget: {},
+    };
+    const save = () => {
+        localStorage.strive = JSON.stringify(db);
+        modal.close();
+        render();
+      },
+      rounding = (n) => Math.round(n * 10) / 10,
+      fmt = (n) => Math.round(n).toLocaleString("en-US"),
+      sum = (a, k) => a.reduce((s, l) => s + (l[k] || 0), 0),
+      names = ["Energy", "Protein", "Carbs", "Fat"],
+      colors = ["#aecf73", "#499873", "#e2aa54", "#ab92c9"],
+      badge = (i, b, f) =>
+        '<span class=badge style="--bg:' +
+        b +
+        ";--fg:" +
+        f +
+        '">' +
+        I(i) +
+        "</span>";
+    function show(title, body, fn, submit = "Save") {
+      modal.innerHTML =
+        "<div class=row><h2>" +
+        title +
+        "</h2>" +
+        B("Close", "modal.close()") +
+        "</div><form>" +
+        body +
+        (fn ? "<button class=primary>" + submit + "</button>" : "") +
+        "</form>";
+      modal.querySelector("form").onsubmit = (e) => {
+        e.preventDefault();
+        fn(Object.fromEntries(new FormData(e.target)));
+      };
+      modal.showModal();
+    }
+    const field = (label, key, v = "", min = 0) =>
+        "<label>" +
+        label +
+        '<input required name="' +
+        key +
+        '" type=number step=any min="' +
+        min +
+        '" value="' +
+        v +
+        '"></label>',
+      txt = (label, k) =>
+        "<label>" +
+        label +
+        "<input required maxlength=80 name=" +
+        k +
+        "></label>",
+      select = (label, k, a) =>
+        "<label>" +
+        label +
+        "<select name=" +
+        k +
+        ">" +
+        a
+          .map((x, i) => "<option value=" + i + ">" + E(x) + "</option>")
+          .join("") +
+        "</select></label>",
+      macros = (a) =>
+        names
+          .map((n, i) =>
+            field(n + (i ? " (g)" : " (kcal)"), i, a?.[i] ?? "", a ? 1 : 0),
+          )
+          .join(""),
+      nums = (o) => names.map((_, i) => +o[i]);
+    function add(l) {
+      db.logs.push({ ...l, d: day });
+      save();
+    }
+    function product() {
+      show(
+        "New food",
+        txt("Name and brand", "n") +
+          txt("Unit, e.g. g, ml or tin", "u") +
+          field("Label serving size", "q", 100, 0.01) +
+          macros() +
+          "<p>Enter values for the label serving. For USN Kenya, check your tub for the full macros per 45 g (reported protein 21 g).</p>",
+        (o) => {
+          db.food.push([o.n, +o.q, o.u, ...nums(o)]);
+          save();
+        },
+      );
+    }
+    const choices = () =>
+      db.food.map(([n, q, u]) => n + " · " + rounding(q) + " " + u);
+    function food(i = 0, mode = 0) {
+      show(
+        ["Log food", "Add groceries", "Remove stock"][mode],
+        select("Food", "i", choices()) +
+          "<p id=info></p>" +
+          field("Quantity in selected unit", "q", "", 0.01) +
+          (mode === 1
+            ? "<p>Existing stock only. For paid items use Groceries.</p>"
+            : mode === 2
+              ? select("Reason", "why", ["Shared", "Waste", "Correction"])
+              : select("Source", "source", ["Home", "Away from home"]) +
+                select("Hunger before eating", "h", [
+                  "Skip",
+                  "Low",
+                  "Moderate",
+                  "High",
+                ])) +
+          B("＋ New food", "product()"),
+        (o) => {
+          let j = +o.i,
+            q = +o.q,
+            [n, b, u, ...m] = db.food[j],
+            s = db.stock[j],
+            delta = 0;
+          if (mode === 1) delta = q;
+          else if (mode === 2 || (!+o.source && s != null)) {
+            if ((s || 0) < q)
+              return alert("Insufficient tracked stock. Add groceries first.");
+            delta = -q;
+          }
+          if (delta) db.stock[j] = rounding((s || 0) + delta);
+          add({
+            name:
+              n +
+              " · " +
+              q +
+              " " +
+              u +
+              (mode === 2
+                ? " · " + ["Shared", "Waste", "Correction"][o.why]
+                : ""),
+            j,
+            delta,
+            adjust: mode === 1,
+            cost: +o.cost || 0,
+            type: mode ? "stock" : "meal",
+            m: mode ? null : m.map((v) => (v * q) / b),
+            h: +o.h || 0,
+          });
+        },
+      );
+      let f = modal.querySelector("form"),
+        s = f.elements.i;
+      s.value = i;
+      s.onchange = () => {
+        let [n, b, u, k, p, c, t] = db.food[s.value];
+        f.elements.q.value = b;
+        document.querySelector("#info").textContent =
+          k.toFixed(0) +
+          " kcal · " +
+          rounding(p) +
+          " g protein per " +
+          rounding(b) +
+          " " +
+          u +
+          " · Stock " +
+          (db.stock[s.value] ?? "untracked") +
+          (s.value === "0"
+            ? " · 510 mg sodium per 90 g. Log extra packing oil separately."
+            : "");
+      };
+      s.onchange();
+    }
+    let tab = 0;
+    const tabs = ["Pantry", "Groceries", "Cook", "Storage", "History"];
+    function kitchen(t) {
+      tab = t;
+      render();
+    }
+    function batches() {
+      let taken = new Set(
+        db.logs.filter((l) => l.type === "batch").map((l) => l.j),
+      );
+      return db.logs
+        .filter((l) => l.type === "batch")
+        .map((l) => {
+          if (l.j == null) {
+            let j = db.food.findIndex(
+              ([n], i) =>
+                !taken.has(i) &&
+                n === l.name.slice(0, l.name.lastIndexOf(" · ")) + " · " + l.d,
+            );
+            if (j >= 0) {
+              taken.add(j);
+              l.j = j;
+              l.w = parseFloat(l.name.split(" · ").pop());
+              l.title = l.name.slice(0, l.name.lastIndexOf(" · "));
+              l.place = "Prepared";
+              l.debits = Object.fromEntries(
+                Object.entries(l.used).filter(([i]) => db.stock[i] != null),
+              );
+            }
+          }
+          return l;
+        })
+        .filter((l) => l.j != null);
+    }
+    const stockLine = (j, l) =>
+      "<div class=item><div class=row><b>" +
+      E(db.food[j][0]) +
+      "</b><b>" +
+      rounding(db.stock[j]) +
+      " " +
+      E(db.food[j][2]) +
+      "</b></div>" +
+      (l
+        ? "<p>" +
+          E(l.place) +
+          " · " +
+          rounding(l.w / (l.parts || 1)) +
+          " g per portion · " +
+          fmt(db.food[j][3]) +
+          " kcal / 100 g</p>"
+        : "") +
+      '<div class="group wrap">' +
+      B("Eat", "food(" + j + ")", "active") +
+      B("Share / discard", "adjust(" + j + ")") +
+      (l
+        ? B("Edit batch", "cook(" + db.logs.indexOf(l) + ",true)")
+        : B("Set amount", "adjust(" + j + ",2)")) +
+      "</div></div>";
+    function kitchenView(spent) {
+      let bs = batches(),
+        map = new Map(bs.map((l) => [l.j, l])),
+        items = db.food.map((_, i) => i).filter((i) => db.stock[i] > 0),
+        receipts = db.logs.filter(
+          (l) =>
+            l.type === "stock" &&
+            l.delta > 0 &&
+            !l.adjust &&
+            l.d.startsWith(month()),
+        );
+      let html =
+        '<div class="group wrap tabs">' +
+        tabs
+          .map((n, i) => B(n, "kitchen(" + i + ")", i === tab ? "primary" : ""))
+          .join("") +
+        "</div>";
+      if (tab === 0)
+        return (
+          html +
+          '<section><h2>On hand now</h2><p>Ingredients and cooked food. Add existing supplies for free or record a purchase in Groceries.</p><div class="group wrap">' +
+          B("Add existing stock", "food(0,1)", "primary") +
+          B("New food", "product()") +
+          B("Shop", "kitchen(1)") +
+          "</div>" +
+          items.map((j) => stockLine(j, map.get(j))).join("") +
+          "</section><details><summary>Food library · includes items you don’t own</summary>" +
+          db.food
+            .map(
+              ([n, b, u, k], i) =>
+                '<div class="row item">' +
+                E(n) +
+                " · " +
+                fmt(k) +
+                " kcal / " +
+                b +
+                " " +
+                E(u) +
+                B("Add stock", "food(" + i + ",1)") +
+                "</div>",
+            )
+            .join("") +
+          "</details>"
+        );
+      if (tab === 1) {
+        let trips = Map.groupBy
+          ? Map.groupBy(receipts, (l) => l.trip || l)
+          : receipts.reduce((m, l) => {
+              let k = l.trip || l;
+              m.set(k, [...(m.get(k) || []), l]);
+              return m;
+            }, new Map());
+        return (
+          html +
+          "<section><div class=row><h2>" +
+          new Date(day).toLocaleString("en-GB", {
+            month: "long",
+            year: "numeric",
+          }) +
+          "</h2>" +
+          B("Edit budget", "allowance()") +
+          "</div>KSh " +
+          fmt(spent) +
+          " spent of " +
+          fmt(budget()) +
+          bar(spent, budget() || 1, colors[1]) +
+          "<h2>KSh " +
+          fmt(Math.abs(budget() - spent)) +
+          (spent > budget() ? " over" : " left") +
+          '</h2><div class="group wrap">' +
+          B("New shopping trip", "trip()", "primary") +
+          B("Scan receipt", "trip(true)", "active") +
+          "</div></section><h2>Shopping trips</h2>" +
+          ([...trips.values()]
+            .reverse()
+            .map(
+              (ls) =>
+                "<section><b>" +
+                ls[0].d +
+                " · KSh " +
+                rounding(sum(ls, "cost")) +
+                "</b>" +
+                historyRows(ls) +
+                "</section>",
+            )
+            .join("") ||
+            "<p>Confirmed purchases appear here and top up your pantry.</p>")
+        );
+      }
+      if (tab === 2)
+        return (
+          html +
+          '<section><h2>What are you cooking?</h2><div class="group wrap">' +
+          B("New recipe", "cook()", "primary") +
+          B("New ingredient", "product()") +
+          "</div></section><h2>Cook again</h2>" +
+          ([...new Map(bs.map((l) => [l.title, l])).values()]
+            .map(
+              (l) =>
+                "<section><b>" +
+                E(l.title) +
+                "</b><p>" +
+                Object.entries(l.used)
+                  .map(
+                    ([i, q]) =>
+                      q + " " + E(db.food[i][2]) + " " + E(db.food[i][0]),
+                  )
+                  .join(", ") +
+                "</p>" +
+                B("Use recipe", "cook(" + db.logs.indexOf(l) + ")", "active") +
+                "</section>",
+            )
+            .join("") ||
+            "<p>Your recipes are saved automatically when you finish cooking.</p>")
+        );
+      if (tab === 3)
+        return (
+          html +
+          "<section><h2>Prepared food</h2><p>These amounts also appear in Pantry. Eating or sharing updates both places.</p>" +
+          (items
+            .filter((j) => map.has(j))
+            .map((j) => stockLine(j, map.get(j)))
+            .join("") || "<p>No cooked portions left.</p>") +
+          "</section>"
+        );
+      return (
+        html +
+        "<section><h2>Kitchen history</h2>" +
+        historyRows(
+          db.logs.filter((l) => ["stock", "batch"].includes(l.type)),
+        ) +
+        "</section>"
+      );
+    }
+    function historyRows(ls) {
+      return (
+        ls
+          .slice()
+          .reverse()
+          .map((l) => {
+            let i = db.logs.indexOf(l);
+            return (
+              '<div class="row item"><div>' +
+              E(l.name) +
+              "<p>" +
+              l.d +
+              (l.cost ? " · KSh " + l.cost : "") +
+              "</p></div>" +
+              B(
+                "Edit",
+                l.type === "batch"
+                  ? "cook(" + i + ",true)"
+                  : "editStock(" + i + ")",
+                "active",
+              ) +
+              "</div>"
+            );
+          })
+          .join("") || "<p>No changes yet.</p>"
+      );
+    }
+    function allowance() {
+      show(
+        "Monthly groceries",
+        field("Allowance for " + month() + " (KSh)", "v", budget()),
+        (o) => {
+          db.budget[month()] = +o.v;
+          save();
+        },
+      );
+    }
+    function adjust(j, s = 0) {
+      let [n, , u] = db.food[j];
+      show(
+        E(n),
+        "<p>" +
+          db.stock[j] +
+          " " +
+          E(u) +
+          " on hand. This changes stock only. No calories or spending will be added.</p>" +
+          select("Action", "s", [
+            "Give to a guest",
+            "Discard",
+            "Set quantity remaining",
+          ]) +
+          field("Amount (" + E(u) + ")", "q"),
+        (o) => {
+          let delta = +o.s === 2 ? +o.q - db.stock[j] : -o.q;
+          if (db.stock[j] + delta < 0) return alert("Amount exceeds stock");
+          db.stock[j] += delta;
+          add({
+            type: "stock",
+            j,
+            delta,
+            adjust: true,
+            name:
+              ["Shared", "Discarded", "Adjusted"][o.s] +
+              " · " +
+              n +
+              " · " +
+              delta +
+              " " +
+              u,
+          });
+        },
+      );
+      modal.querySelector("select").selectedIndex = s;
+    }
+    function editStock(i) {
+      let l = db.logs[i],
+        j = l.j,
+        [n, , u] = db.food[j];
+      show(
+        "Correct entry",
+        field(
+          E(n) + " (" + E(u) + ") · zero removes this entry",
+          "q",
+          Math.abs(l.delta),
+        ) +
+          (l.delta > 0 && !l.adjust
+            ? field("Price (KSh)", "cost", l.cost || 0)
+            : "") +
+          B("Undo entry", "remove(" + i + ")"),
+        (o) => {
+          let delta = (l.delta < 0 ? -1 : 1) * o.q;
+          if (db.stock[j] - l.delta + delta < 0)
+            return alert("Some of this stock was used already.");
+          db.stock[j] += delta - l.delta;
+          if (!delta) db.logs.splice(i, 1);
+          else
+            Object.assign(l, {
+              delta,
+              cost: +o.cost || 0,
+              name:
+                (l.adjust ? "Adjustment · " : "") + n + " · " + delta + " " + u,
+            });
+          save();
+        },
+      );
+    }
+    function cook(idx = -1, edit = false) {
+      let l = db.logs[idx],
+        old = edit ? l : null;
+      show(
+        edit ? "Edit batch" : "Cook & save recipe",
+        txt("Dish", "title") +
+          "<p>Use the listed units. Only recorded stock is deducted.</p><div id=ingredients></div>" +
+          B("＋ Ingredient", "ingredient()") +
+          B("New ingredient", "inlineFood()") +
+          field("Finished grams without pot", "w", l?.w || "", 1) +
+          field("Equal portions", "parts", l?.parts || 1, 1) +
+          "<p id=portion></p>" +
+          select("Where will it go?", "place", [
+            "Fridge",
+            "Freezer",
+            "Prepared",
+            "Eat it all now",
+          ]) +
+          "<p>For a partial serving, store the batch and tap Eat in Storage.</p>",
+        (o) => {
+          let used = {},
+            debits = {},
+            m = [0, 0, 0, 0],
+            stock = { ...db.stock },
+            places = ["Fridge", "Freezer", "Prepared", "Eaten"];
+          if (!Number.isInteger(+o.parts))
+            return alert("Choose whole portions.");
+          for (let r of modal.querySelectorAll("#ingredients .item")) {
+            let j = r.querySelector("select").value;
+            used[j] = (used[j] || 0) + Number(r.querySelector("input").value);
+          }
+          if (!Object.keys(used).length) return alert("Add ingredients.");
+          for (let [j, q] of Object.entries(old?.debits || {})) stock[j] += q;
+          for (let [j, q] of Object.entries(used)) {
+            let [n, b, u, ...a] = db.food[j];
+            if (
+              stock[j] != null &&
+              (!old || old.debits?.[j] != null || !old.used[j])
+            ) {
+              if (stock[j] < q)
+                return alert(
+                  "Only " + stock[j] + " " + u + " of " + n + " available.",
+                );
+              stock[j] -= q;
+              debits[j] = q;
+            }
+            m = m.map((v, k) => v + (a[k] * q) / b);
+          }
+          let j = old?.j ?? db.food.length,
+            w = +o.w,
+            d = old?.d || day,
+            now = o.place === "3";
+          let eaten = old
+            ? old.w - stock[j] - (old.place === "Eaten" ? old.w : 0)
+            : 0;
+          if (eaten > w || (now && eaten > 0))
+            return alert(
+              "Some portions already left this batch. Undo those entries first.",
+            );
+          if (old && db.logs.some((x) => x.used?.[j]))
+            return alert(
+              "This batch is an ingredient in another recipe. Update that recipe first.",
+            );
+          stock[j] = now ? 0 : w - eaten;
+          let record = {
+            type: "batch",
+            j,
+            title: o.title,
+            d,
+            used,
+            debits,
+            w,
+            parts: +o.parts,
+            place: places[o.place],
+            name: o.title + " · " + w + " g",
+          };
+          db.stock = stock;
+          db.food[j] = [
+            o.title + " · " + d,
+            100,
+            "g",
+            ...m.map((v) => (v * 100) / w),
+          ];
+          if (old) db.logs[idx] = record;
+          else db.logs.push(record);
+          db.logs = db.logs.filter((x) => x.instant !== j);
+          for (let x of db.logs)
+            if (x.type === "meal" && x.j === j && x.delta < 0)
+              x.m = m.map((v) => (v * -x.delta) / w);
+          if (now)
+            db.logs.push({
+              instant: j,
+              type: "meal",
+              m,
+              d,
+              name: o.title + " · whole batch",
+            });
+          tab = now ? 2 : 3;
+          save();
+        },
+        edit ? "Save corrections" : "Finish cooking",
+      );
+      let f = modal.querySelector("form");
+      f.elements.title.value = l?.title || "";
+      f.elements.place.value = Math.max(
+        0,
+        ["Fridge", "Freezer", "Prepared", "Eaten"].indexOf(l?.place),
+      );
+      for (let [j, q] of Object.entries(l?.used || { 0: "" })) ingredient(j, q);
+      f.oninput = () =>
+        (document.querySelector("#portion").textContent =
+          rounding(f.elements.w.value / f.elements.parts.value) +
+          " g per portion");
+      f.oninput();
+    }
+    function ingredient(j = 0, q = "") {
+      let r = document.createElement("div");
+      r.className = "item";
+      r.innerHTML =
+        select(
+          "Ingredient",
+          "ing",
+          db.food.map(([n, b, u]) => n + " (" + u + ")"),
+        ) +
+        field("Amount", "qty", q, 0.01) +
+        B("Remove", "this.parentNode.remove()");
+      r.querySelector("select").value = j;
+      document.querySelector("#ingredients").append(r);
+    }
+    function inlineFood(){
+      const d=document.createElement('dialog')
+      document.body.append(d)
+      d.innerHTML='<h2>New food</h2><form>'+txt('Name and brand','n')+txt('Unit (g, ml or piece)','u')+field('Serving size','q',100,.01)+macros()+'<button class=primary>Save food</button></form>'+B('Cancel','this.closest("dialog").close()')
+      d.onclose=()=>d.remove()
+      d.querySelector('form').onsubmit=e=>{
+        e.preventDefault()
+        let o=Object.fromEntries(new FormData(e.target)),j=db.food.push([o.n,+o.q,o.u,...nums(o)])-1
+        localStorage.strive=JSON.stringify(db)
+        modal.querySelectorAll('.item select').forEach(s=>s.add(new Option(o.n+' ('+o.u+')',j)))
+        d.close()
+      }
+      d.showModal()
+    }
+    function trip(scan = false) {
+      show(
+        "Review shopping trip",
+        '<p>Keep only your groceries. Check each match, total quantity and line price before confirming. Two 500 ml bottles count as 1000 ml.</p><label>Photo of receipt<input type=file accept="image/*" onchange="scanPhoto(this)"></label><p id=statusText></p><div id=lines></div>' +
+          B("＋ Add item", "line()") +
+          B("New food", "inlineFood()") +
+          "<h2 id=total></h2>",
+        () => {
+          let rows = Array.from(modal.querySelectorAll("#lines .item"));
+          if (!rows.length) return alert("Add at least one item.");
+          let trip = Date.now();
+          for (let r of rows) {
+            let j = +r.querySelector("select").value,
+              q = +r.querySelector("input").value,
+              cost = +r.querySelector(".price").value;
+            db.stock[j] = (db.stock[j] || 0) + q;
+            db.logs.push({
+              trip,
+              type: "stock",
+              d: day,
+              j,
+              delta: q,
+              cost,
+              name: db.food[j][0] + " · " + q + " " + db.food[j][2],
+            });
+          }
+          save();
+        },
+        "Confirm & update pantry",
+      );
+      modal.oninput = tripTotal;
+      if (scan) modal.querySelector("[type=file]").click();
+      else line();
+    }
+    function tripTotal() {
+      let t = document.querySelector("#total");
+      if (t)
+        t.textContent =
+          "Trip total · KSh " +
+          rounding(
+            [...modal.querySelectorAll(".price")].reduce(
+              (s, e) => s + Number(e.value),
+              0,
+            ),
+          );
+    }
+    function line(raw = "", price = "") {
+      let r = document.createElement("div");
+      r.className = "item";
+      r.innerHTML =
+        "<b>" +
+        E(raw) +
+        "</b>" +
+        select(
+          "Match to food",
+          "match",
+          db.food.map(([n, b, u]) => n + " (" + u + ")"),
+        ) +
+        field("Total quantity", "amount", "", 0.01) +
+        field("Line price (KSh)", "price", price) +
+        B("Remove", "this.parentNode.remove();tripTotal()");
+      let s = r.querySelector("select");
+      s.required = true;
+      s.add(new Option("Choose a food", ""), 0);
+      let j = db.food.findIndex(([n]) =>
+        raw
+          .toLowerCase()
+          .includes(n.split(" · ")[0].split(" ").pop().toLowerCase()),
+      );
+      s.value = j < 0 ? "" : j;
+      let match = raw.match(
+        /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(ml|kg|g|l|pcs?)\b/i,
+      );
+      if (match && j >= 0) {
+        let u = match[3].toLowerCase(),
+          target = db.food[j][2];
+        if (
+          u === target ||
+          (u === "kg" && target === "g") ||
+          (u === "l" && target === "ml") ||
+          (u.startsWith("pc") && target === "egg")
+        )
+          r.querySelector("input").value =
+            (match[1] || 1) * match[2] * (["kg", "l"].includes(u) ? 1000 : 1);
+      }
+      r.querySelector("[name=price]").className = "price";
+      document.querySelector("#lines").append(r);
+      tripTotal();
+    }
+    async function scanPhoto(el) {
+      if (!el.files.length) return;
+      let status = document.querySelector("#statusText"),
+        btn = modal.querySelector(".primary"),
+        worker;
+      status.textContent =
+        "Reading on this device. First scan downloads the reader…";
+      btn.disabled = el.disabled = true;
+      try {
+        if (!window.Tesseract)
+          await new Promise((ok, no) => {
+            let s = document.createElement("script");
+            s.src = "ocr/tesseract.min.js";
+            s.onload = ok;
+            s.onerror = no;
+            document.head.append(s);
+          });
+        let base = new URL("ocr/", location.href).href;
+        worker = await Tesseract.createWorker("eng", 1, {
+          workerPath: base + "worker.min.js",
+          corePath: base + "tesseract-core-lstm.wasm.js",
+          langPath: base.slice(0, -1),
+          gzip: false,
+        });
+        let { data } = await worker.recognize(el.files[0]);
+        if (!status.isConnected) return;
+        let count = 0;
+        for (let text of data.text.split("\n")) {
+          let m = text
+            .replaceAll(",", "")
+            .match(/^(.+?\D)\s+(\d+(?:\.\d{1,2})?)\s*[A-Z]?\s*$/i);
+          if (m && !/total|change|cash|tax|vat|balance|mpesa/i.test(m[1])) {
+            line(m[1], m[2]);
+            count++;
+          }
+        }
+        status.textContent =
+          count +
+          " possible items. Check missing items and discounts against your receipt.";
+        let details = document.createElement("details");
+        details.innerHTML =
+          '<summary>Read extracted text</summary><p style="white-space:pre-wrap">' +
+          E(data.text) +
+          "</p>";
+        status.after(details);
+      } catch {
+        status.textContent =
+          "Could not read the photo. Retry online or add items manually.";
+      } finally {
+        btn.disabled = el.disabled = false;
+        worker?.terminate();
+      }
+    }
+    function measurements() {
+      let a = db.logs
+        .filter((l) => l.type === "body")
+        .reverse()
+        .sort((a, b) => b.d.localeCompare(a.d));
+      return (
+        "<section><h2>Current measurements</h2>" +
+        ["Weight", "Waist", "Hip", "Thigh"]
+          .map((k) => {
+            let l = a.find((x) => x.name.startsWith(k));
+            return (
+              '<div class="row item"><b>' +
+              E(l?.name || k + " · —") +
+              "</b><small>" +
+              E(l?.d || "No reading") +
+              "</small></div>"
+            );
+          })
+          .join("") +
+        B("＋ Check in", "quick('body')", "primary") +
+        "</section>"
+      );
+    }
+    function quick(k) {
+      if (k === "walk") {
+        show(
+          "Activity",
+          select("Session", "s", ["Walk", "Swim", "Gym", "Run"]) +
+            field("Minutes", "t", "", 1) +
+            field("Distance (km)", "km", 0),
+          (o) =>
+            add({
+              name:
+                ["Walk", "Swim", "Gym", "Run"][o.s] +
+                " · " +
+                o.t +
+                " min" +
+                (o.s === "2" ? "" : " · " + o.km + " km"),
+              type: k,
+              t: +o.t,
+            }),
+        );
+        let f = modal.querySelector("form");
+        f.elements.s.onchange = () =>
+          (f.elements.km.parentNode.hidden = f.elements.s.value === "2");
+        return;
+      }
+      if (k === "outside")
+        return show(
+          "Estimated meal",
+          "<p>For meals away from home. Give the meal a name and estimate its calories. Leave unknown macros blank. This won’t deduct pantry supplies.</p>" +
+            txt("Meal, e.g. Sunday lunch", "n") +
+            field("Estimated kcal", "0") +
+            names
+              .slice(1)
+              .map((n, i) =>
+                field(n + " (g, optional)", i + 1).replace("required", ""),
+              )
+              .join(""),
+          (o) =>
+            add({
+              name:
+                o.n +
+                " · estimated" +
+                (nums(o).some(Number.isNaN) ? " · partial macros" : ""),
+              type: "meal",
+              m: nums(o).map((v) => v || 0),
+            }),
+        );
+      if (k === "body")
+        return show(
+          "Body check-in",
+          select("Measurement", "s", [
+            "Weight (kg)",
+            "Waist (cm)",
+            "Hip (cm)",
+            "Thigh (cm)",
+          ]) + field("Reading", "v", "", 0.1),
+          (o) =>
+            add({
+              type: k,
+              name:
+                ["Weight", "Waist", "Hip", "Thigh"][o.s] +
+                " · " +
+                o.v +
+                (+o.s ? " cm" : " kg"),
+              weight: +o.s ? 0 : +o.v,
+            }),
+        );
+      if (k === "creatine")
+        return show(
+          "Creatine",
+          B(
+            logs().some((l) => l.type === k)
+              ? "Undo today’s dose"
+              : "Confirm 5 g taken",
+            "dose()",
+            "primary",
+          ),
+        );
+      show(
+        k === "water" ? "Water (ml)" : "Sleep (hours)",
+        field("Amount", "v", k === "water" ? 250 : 7, 0.1),
+        (o) =>
+          add({
+            type: k,
+            [k]: +o.v,
+            name: k === "water" ? o.v + " ml water" : o.v + " h sleep",
+          }),
+      );
+    }
+    const logs = () => db.logs.filter((l) => l.d === day),
+      dose = () => {
+        let l = logs().find((l) => l.type === "creatine");
+        if (l) remove(db.logs.indexOf(l));
+        else add({ type: "creatine", name: "Creatine · 5 g" });
+      };
+    function remove(i) {
+      let l = db.logs[i];
+      if (l.instant != null) {
+        let b = batches().find((x) => x.j === l.instant);
+        b.place = "Prepared";
+        db.stock[l.instant] = b.w;
+      }
+      if (l.delta) {
+        if (db.stock[l.j] < l.delta) return alert("Stock already used.");
+        db.stock[l.j] -= l.delta;
+      }
+      db.logs.splice(i, 1);
+      save();
+    }
+    function entries(a) {
+      return (
+        a
+          .slice()
+          .reverse()
+          .map(
+            (l) =>
+              '<div class="row item"><div>' +
+              E(l.name) +
+              "<br><small>" +
+              l.d +
+              (l.m
+                ? " · " +
+                  fmt(l.m[0]) +
+                  " kcal · " +
+                  rounding(l.m[1]) +
+                  " g protein"
+                : "") +
+              (l.cost ? " · KSh " + l.cost : "") +
+              "</small></div>" +
+              (l.type === "batch"
+                ? ""
+                : B("Undo", "remove(" + db.logs.indexOf(l) + ")")) +
+              "</div>",
+          )
+          .join("") || "<p>No entries yet.</p>"
+      );
+    }
+    const month = () => day.slice(0, 7),
+      budget = () => db.budget[month()] ?? 4000;
+    function settings() {
+      show(
+        "Daily targets",
+        macros(db.goals) +
+          field(
+            "Grocery allowance · " + month() + " (KSh)",
+            "budget",
+            budget(),
+          ) +
+          "<p>Stored in this browser only. Backups include private measurements. Keep them secure.</p>" +
+          B("Export backup", "backup()") +
+          '<label>Restore backup<input type=file accept=".json" onchange="restore(this)"></label>',
+        (o) => {
+          db.goals = nums(o);
+          db.budget[month()] = +o.budget;
+          save();
+        },
+      );
+    }
+    function backup() {
+      let a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(db)]));
+      a.download = "Strive-" + today() + ".json";
+      a.click();
+    }
+    async function restore(el) {
+      try {
+        let data = JSON.parse(await el.files[0].text());
+        if (
+          !Array.isArray(data.logs) ||
+          !Array.isArray(data.food) ||
+          !data.goals ||
+          !data.stock ||
+          !data.budget
+        )
+          throw Error();
+        if (
+          !data.goals.every(Number.isFinite) ||
+          !Object.values(data.budget).every(Number.isFinite) ||
+          !data.food.every(
+            (a) =>
+              a.length === 7 &&
+              a.slice(3).every(Number.isFinite) &&
+              Number.isFinite(a[1]),
+          ) ||
+          data.logs.some(
+            (l) =>
+              !/^\d{4}-\d{2}-\d{2}$/.test(l.d) ||
+              ["cost", "water", "sleep", "t", "delta"].some(
+                (k) => l[k] != null && !Number.isFinite(l[k]),
+              ),
+          )
+        )
+          throw Error();
+        if (confirm("Replace local data with this trusted Strive backup?")) {
+          db = data;
+          save();
+        }
+      } catch {
+        alert("Choose a valid Strive backup.");
+      }
+    }
+    function go(i) {
+      page = i;
+      render();
+      scrollTo(0, 0);
+    }
+    function change(n) {
+      day = shift(day, n);
+      render();
+    }
+    const bar = (v, g, c) =>
+      '<div class=line><div style="background:' +
+      c +
+      ";width:" +
+      Math.min(100, (v / g) * 100) +
+      '%"></div></div>';
+    function render() {
+      batches();
+      let titles = ["Today", "Kitchen", "Activity", "Progress"],
+        a = logs(),
+        week = db.logs.filter((l) => l.d <= day && l.d > shift(day, -7)),
+        total = (a, i) => a.reduce((s, l) => s + (l.m?.[i] || 0), 0),
+        m = names.map((_, i) => total(a, i)),
+        g = db.goals,
+        left = g[0] - m[0],
+        spent = sum(
+          db.logs.filter((l) => l.d.startsWith(month())),
+          "cost",
+        ),
+        days = new Set(week.filter((l) => l.m).map((l) => l.d)).size;
+      nav.innerHTML = titles
+        .map((t, i) =>
+          B(
+            I(["House", "CookingPot", "Activity", "ChartNoAxesCombined"][i]) +
+              t,
+            "go(" + i + ")",
+            page === i ? "active" : "",
+          ),
+        )
+        .join("");
+      actions.innerHTML =
+        B(I("Settings") + "<span hidden>Settings</span>", "settings()") +
+        B(I("Plus") + "Log food", "food()", "primary");
+      actions.firstChild.title = "Settings";
+      app.innerHTML =
+        "<div class=row><h1>" +
+        titles[page] +
+        '</h1><div class="group date">' +
+        B(I("ChevronLeft"), "change(-1)") +
+        new Date(day).toLocaleDateString("en-GB", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+        }) +
+        (day < today() ? B(I("ChevronRight"), "change(1)") : "") +
+        "</div></div>";
+      if (!page) {
+        let idea = [
+          [0, 3],
+          [2, 9],
+          [8, 3],
+          [1, 6],
+        ].find((pair) => pair.every((i) => db.stock[i] >= db.food[i][1]));
+        app.innerHTML +=
+          '<div class=grid><article class=hero><svg viewBox="0 0 560 260" preserveAspectRatio="none"><rect width="560" height="260" fill="#12483b"/><circle cx="462" cy="80" r="42" fill="#f5ce81"/><path fill="#578c71" d="M180 260L385 109 411 119 493 65 560 115V260"/><path fill="#36735b" d="M130 260L352 140 397 156 466 113 560 167V260"/><path fill="#235c49" d="M0 260Q174 240 350 186T560 140V260"/><path fill="#0d392f" d="M0 250Q300 205 360 222T560 170V260H0"/><path fill="#0d392f" transform="translate(366 233) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(373 232.93194444444444) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(380 232.7277777777778) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(387 232.3875) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(394 231.9111111111111) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(401 231.29861111111111) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(408 230.55) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(415 229.6652777777778) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(422 228.64444444444445) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(429 227.4875) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(436 226.19444444444446) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(443 224.76527777777778) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(450 223.2) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(457 221.4986111111111) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(464 219.6611111111111) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(471 217.6875) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(478 215.57777777777778) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(485 213.33194444444445) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(492 210.95) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(499 208.43194444444444) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(506 205.77777777777777) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(513 202.9875) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(520 200.0611111111111) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(527 196.9986111111111) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(534 193.8) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(541 190.46527777777777) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(548 186.99444444444444) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(555 183.3875) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(562 179.64444444444445) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/></svg><div><b>Daily energy</b><br><span class=big>' +
+          fmt(Math.abs(left)) +
+          "</span> kcal " +
+          (left >= 0 ? "left" : "over") +
+          "<br><small>" +
+          fmt(m[0]) +
+          " eaten &nbsp; / &nbsp; " +
+          fmt(g[0]) +
+          " goal</small></div></article><article><h2>Macronutrients</h2>" +
+          names
+            .slice(1)
+            .map((n, j) => {
+              let i = j + 1;
+              return (
+                "<div class=row><b>" +
+                n +
+                "</b><small>" +
+                rounding(m[i]) +
+                " / " +
+                g[i] +
+                " g</small></div>" +
+                bar(m[i], g[i], colors[i])
+              );
+            })
+            .join("") +
+          '</article></div><h2>Daily essentials</h2><div class="grid cards">' +
+          [
+            [
+              "Water",
+              "water",
+              "Droplets",
+              fmt(sum(a, "water")) +
+                " / 2,000 ml" +
+                bar(sum(a, "water"), 2000, "#3074a1"),
+              "#e2f1fd",
+              "#3074a1",
+            ],
+            [
+              "Creatine",
+              "creatine",
+              "Pill",
+              a.some((l) => l.type === "creatine") ? "5 g taken" : "Log 5 g",
+              "#f9ecd1",
+              "#b07824",
+            ],
+            [
+              "Sleep",
+              "sleep",
+              "Moon",
+              sum(a, "sleep") + " hours",
+              "#eee7fc",
+              "#7854ae",
+            ],
+            [
+              "Movement",
+              "walk",
+              "Footprints",
+              sum(a, "t") + " min",
+              "#dcefe3",
+              "#377351",
+            ],
+          ]
+            .map(([t, k, i, v, b, f]) =>
+              B(
+                (k === "creatine"
+                  ? '<span style="font-size:26px">' +
+                    (a.some((l) => l.type === k) ? "☑" : "☐") +
+                    "</span>"
+                  : badge(i, b, f)) +
+                  '<div style="flex:1">' +
+                  t +
+                  "<br><small>" +
+                  v +
+                  "</small></div>",
+                k === "creatine" ? "dose()" : "quick('" + k + "')",
+              ),
+            )
+            .join("") +
+          "</div><div class=grid><article><div class=row><h2>Food diary</h2>" +
+          B("Eat out", "quick('outside')") +
+          "</div><p>Record what you ate here. Cooking alone doesn’t count. Missing macros count as zero in totals.</p>" +
+          B("＋ Log a food", "food()", "active") +
+          entries(a.filter((l) => l.m)) +
+          "</article><article class=coach><h2>" +
+          I("Sparkles") +
+          " &nbsp; Strive coach</h2>" +
+          (idea
+            ? "In your kitchen, try " +
+              idea.map((i) => choices()[i]).join(" with ") +
+              ". That combination provides about " +
+              rounding(idea.reduce((s, i) => s + db.food[i][4], 0)) +
+              " g protein."
+            : m[1] >= g[1]
+              ? "You’ve reached your protein goal. Check how hungry you feel before deciding your next portion."
+              : "One drained tin of your sardines provides 20 g protein and 200 kcal. Add stock to your kitchen for suggestions from what you have.") +
+          B("View kitchen →", "go(1)") +
+          "</article></div><section><h2>Habit log</h2>" +
+          entries(
+            a.filter((l) => ["water", "sleep", "creatine"].includes(l.type)),
+          ) +
+          "</section>";
+      }
+      if (page === 1) app.innerHTML += kitchenView(spent);
+      if (page === 2)
+        app.innerHTML +=
+          "<section><h2>Last seven days</h2>" +
+          sum(week, "t") +
+          " minutes of activity" +
+          B("＋ Add session", "quick('walk')", "primary") +
+          entries(week.filter((l) => l.type === "walk")) +
+          "</section>";
+      if (page === 3)
+        app.innerHTML +=
+          measurements() +
+          "<section><h2>Seven-day review</h2><p>" +
+          days +
+          " days with food entries · " +
+          (days
+            ? fmt(total(week, 0) / days) +
+              " kcal and " +
+              fmt(total(week, 1) / days) +
+              " g protein per logged day"
+            : "Log meals to see averages") +
+          "</p>" +
+          Array.from({ length: 7 }, (_, i) => {
+            let d = shift(day, i - 6),
+              v = total(
+                week.filter((l) => l.d === d),
+                0,
+              );
+            return (
+              d + " · " + (v ? fmt(v) + " kcal" : "—") + bar(v, g[0], colors[1])
+            );
+          }).join("") +
+          "</section><section><h2>Measurement history</h2>" +
+          B("＋ Check in", "quick('body')", "primary") +
+          entries(db.logs.filter((l) => l.type === "body")) +
+          "</section>";
+    }
+    let current = today();
+    setInterval(() => {
+      if (today() !== current && !modal.open) {
+        if (day === current) day = today();
+        current = today();
+        render();
+      }
+    }, 15000);
+    render();
+    if (location.protocol === "https:" || location.hostname === "localhost")
+      navigator.serviceWorker?.register("./sw.js");
+  </script>
+</html>

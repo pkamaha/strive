@@ -7,3 +7,7 @@ Entries live in browser local storage per device and origin. Clearing storage ca
 Kitchen → Add groceries with cost 0 for supplies already at home. Add custom foods with complete serving macros. Stock is measured in the library unit. Cooking creates a separate finished food, and batch creation is permanent. Log portions in grams. Away meals skip inventory. Stock represents current balances even when viewing past dates. Dates follow Nairobi time. Targets apply across dates. Weekly averages count days with any food logged.
 
 Includes Lucide icons under LICENSE-icons.
+
+## Kitchen
+
+Use Groceries to confirm receipt lines and Pantry for existing supplies. Check all quantities and totals. New products need a serving size and nutritional values. Receipt recognition runs locally using Tesseract.js v5 and tesseract.js-core with English fast data from @tesseract.js-data/eng (Apache 2.0, see ocr/LICENSE). The initial reader download requires internet. Images are not uploaded. Cook saves recipes and creates stock unless you select Eat it all now. Older batches lack storage and ingredient tracking metadata, so they appear as Prepared and previously tracked ingredients are inferred from current tracking. Export a backup before editing older data.
