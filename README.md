@@ -10,4 +10,6 @@ Includes Lucide icons under LICENSE-icons.
 
 ## Kitchen
 
-Use Groceries to confirm receipt lines and Pantry for existing supplies. Check all quantities and totals. New products need a serving size and nutritional values. Receipt recognition runs locally using Tesseract.js v5 and tesseract.js-core with English fast data from @tesseract.js-data/eng (Apache 2.0, see ocr/LICENSE). The initial reader download requires internet. Images are not uploaded. Cook saves recipes and creates stock unless you select Eat it all now. Older batches lack storage and ingredient tracking metadata, so they appear as Prepared and previously tracked ingredients are inferred from current tracking. Export a backup before editing older data.
+Record purchases manually in Groceries and gifts in Pantry. Label quantity means the amount covered by all four nutritional values. The library persists when stock runs out. History handles corrections and food shared with others.
+
+Cook saves recipes without moving stock. Use Fresh recipe in Meals for made-to-order portions. For leftovers, use Cook for later once and log from Pantry thereafter. Outside meals do not affect your stock. The portion guide divides a batch into equal servings using one third of daily calories as a rough ceiling. It is optional.

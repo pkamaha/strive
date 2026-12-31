@@ -11,7 +11,25 @@
     content="#12483b"
   />
   <style>
-    [hidden]{display:none!important}
+    input[type="checkbox"] {
+      display: inline;
+      width: auto;
+    }
+    .item {
+      margin: 8px 0;
+    }
+    dialog {
+      max-width: 95vw;
+    }
+    select {
+      min-width: 0;
+    }
+    .pick {
+      min-width: 0;
+    }
+    [hidden] {
+      display: none !important;
+    }
     * {
       box-sizing: border-box;
     }
@@ -472,97 +490,463 @@
       db.logs.push({ ...l, d: day });
       save();
     }
-    function product() {
-      show(
-        "New food",
+    const slots = ["Breakfast", "Lunch", "Dinner", "Snack"];
+    const qty = (n) => +n.toFixed(5);
+    const summary = (m) =>
+      fmt(m[0]) +
+      " kcal · " +
+      rounding(m[1]) +
+      " g protein · " +
+      rounding(m[2]) +
+      " g carbs · " +
+      rounding(m[3]) +
+      " g fat";
+    const label = (j) => db.food[j][0].replace(/ · \d{4}-\d\d-\d\d$/, "");
+    const amount = (j) => qty(db.stock[j] || 0) + " " + db.food[j][2];
+    function prepare() {
+      let bs = batches();
+      db.recipes ??= [
+        ...new Map(
+          bs.map(({ title, used, w }) => [title, { title, used, w }]),
+        ).values(),
+      ];
+      db.kind ??= {};
+      db.cold ??= {};
+      if (!db.snackSeed) {
+        db.kind[db.food.length] = "outside";
+        db.food.push(["Chapati · estimate", 100, "g", 300, 8, 49, 8]);
+        db.snackSeed = true;
+      }
+      for (let l of bs) db.kind[l.j] = "batch";
+    }
+    const ids = () => db.food.map((a, i) => i);
+    const pantry = () => ids().filter((j) => db.stock[j] > 0);
+    const catalog = () => ids().filter((j) => !db.kind[j]);
+    const options = (a, f) =>
+      a
+        .map((j) => '<option value="' + j + '">' + E(f(j)) + "</option>")
+        .join("");
+    const choose = (title, list) =>
+      "<label>" +
+      title +
+      '<select required><option value="">Choose…</option>' +
+      list +
+      "</select></label>";
+    const info =
+      "<p>Use the quantity the nutrition numbers refer to. For “per 100 g” enter g and 100, even if the bag weighs 500 g. For one biscuit use biscuit and 1. Enter your purchase or portion separately.</p>";
+    function newItem(kind = "", target = null) {
+      let d = document.createElement("dialog");
+      document.body.append(d);
+      d.innerHTML =
+        "<h2>New food</h2><form>" +
         txt("Name and brand", "n") +
-          txt("Unit, e.g. g, ml or tin", "u") +
-          field("Label serving size", "q", 100, 0.01) +
-          macros() +
-          "<p>Enter values for the label serving. For USN Kenya, check your tub for the full macros per 45 g (reported protein 21 g).</p>",
-        (o) => {
-          db.food.push([o.n, +o.q, o.u, ...nums(o)]);
+        info +
+        txt("Unit, e.g. g, ml or piece", "u") +
+        field("Quantity on the nutrition label", "q", 100, 0.01) +
+        macros() +
+        B("Cancel", 'this.closest("dialog").close()') +
+        "<button class=primary>Save to library</button></form>";
+      d.onclose = () => d.remove();
+      d.querySelector("form").onsubmit = (e) => {
+        e.preventDefault();
+        let o = Object.fromEntries(new FormData(e.target)),
+          j = db.food.length;
+        if (!o.n.trim() || !o.u.trim()) return alert("Enter a name and unit.");
+        db.food.push([o.n.trim(), +o.q, o.u.trim(), ...nums(o)]);
+        db.kind[j] = kind;
+        localStorage.strive = JSON.stringify(db);
+        d.close();
+        if (target) {
+          for (let s of modal.querySelectorAll(".pick select"))
+            s.add(new Option(o.n + " (" + o.u + ")", j));
+          let s = target.querySelector("select");
+          s.value = j;
+          s.dispatchEvent(new Event("change"));
+        } else render();
+      };
+      d.showModal();
+    }
+    function detail(j) {
+      let [n, b, u, ...m] = db.food[j],
+        batch = batches().find((l) => l.j === j);
+      let dates = db.logs
+        .filter((l) => l.j === j && (l.delta > 0 || l.type === "batch"))
+        .map((l) => l.d)
+        .sort()
+        .reverse();
+      show(
+        E(label(j)),
+        "<h2>" +
+          E(amount(j)) +
+          " remaining</h2><p>" +
+          E(
+            batch?.place ||
+              (db.cold[j] ? "Fridge or freezer" : "Shelf / unspecified"),
+          ) +
+          "</p><p>Added " +
+          E(dates.join(", ") || "before tracking") +
+          "</p><section>Per " +
+          b +
+          " " +
+          E(u) +
+          "<p>" +
+          summary(m) +
+          "</p>" +
+          rounding(m[0] / b) +
+          " kcal per " +
+          E(u) +
+          "</section><p>Log what you eat in Meals. Use History for sharing and corrections.</p>",
+      );
+    }
+    function incoming(gift = false) {
+      show(
+        gift ? "Add existing stock" : "New shopping trip",
+        (gift
+          ? "<p>For gifts and supplies you already own. No spending recorded.</p>"
+          : "<p>Use the full quantity and total price of each line. For two 500 ml bottles, enter 1000 ml.</p>") +
+          "<div id=lines></div>" +
+          B("＋ Add item", "purchaseRow(" + gift + ")") +
+          "<h2 id=cost></h2>",
+        () => {
+          let rows = [...modal.querySelectorAll(".pick")];
+          if (!rows.length) return alert("Add an item first.");
+          let trip = Date.now();
+          for (let r of rows) {
+            let j = +r.querySelector("select").value,
+              q = +r.querySelector("[name=q]").value,
+              cost = +r.querySelector("[name=price]")?.value || 0;
+            db.cold[j] = r.querySelector("[type=checkbox]").checked;
+            db.stock[j] = qty((db.stock[j] || 0) + q);
+            db.logs.push({
+              type: "stock",
+              j,
+              delta: q,
+              d: day,
+              trip,
+              cost,
+              adjust: gift,
+              name:
+                (gift ? "Received · " : "") +
+                label(j) +
+                " · " +
+                q +
+                " " +
+                db.food[j][2],
+            });
+          }
           save();
         },
+        gift ? "Add to pantry" : "Confirm purchase",
+      );
+      purchaseRow(gift);
+    }
+    function purchaseRow(gift) {
+      let r = document.createElement("div");
+      r.className = "item pick";
+      r.innerHTML =
+        choose(
+          "Item",
+          options(
+            ids().filter((j) => !db.kind[j] || (gift && db.kind[j] === "gift")),
+            (j) => label(j) + " (" + db.food[j][2] + ")",
+          ),
+        ) +
+        B(
+          "＋ New food",
+          "newItem('" + (gift ? "gift" : "") + "',this.parentNode)",
+          "active",
+        ) +
+        field("Total quantity", "q", "", 0.001) +
+        (gift ? "" : field("Total price (KSh)", "price")) +
+        "<label><input type=checkbox> Fridge or freezer</label>" +
+        B("Remove", "this.parentNode.remove();tripTotal()");
+      document.querySelector("#lines").append(r);
+      r.querySelector("select").onchange = (e) => {
+        let j = e.target.value;
+        r.querySelector("[type=checkbox]").checked = !!db.cold[j];
+        r.querySelector("[name=q]").parentNode.firstChild.textContent =
+          "Total quantity " + (j ? db.food[j][2] : "");
+      };
+      r.oninput = tripTotal;
+    }
+    function tripTotal() {
+      let a = [...modal.querySelectorAll("[name=price]")];
+      document.querySelector("#cost").textContent = a.length
+        ? "KSh " + rounding(a.reduce((s, i) => s + Number(i.value), 0))
+        : "";
+    }
+    function nutrition(used) {
+      return Object.entries(used).reduce(
+        (m, [j, q]) =>
+          m.map((v, i) => v + (db.food[j][3 + i] * q) / db.food[j][1]),
+        [0, 0, 0, 0],
       );
     }
-    const choices = () =>
-      db.food.map(([n, q, u]) => n + " · " + rounding(q) + " " + u);
-    function food(i = 0, mode = 0) {
+    function portion(r) {
+      let m = nutrition(r.used),
+        parts = Math.max(1, Math.ceil(m[0] / (db.goals[0] / 3)));
+      return (
+        "<p>Suggested split · " +
+        parts +
+        " × " +
+        rounding(r.w / parts) +
+        " g</p><p>" +
+        summary(m.map((v) => v / parts)) +
+        " per portion</p>"
+      );
+    }
+    function ingredient(j = "", q = "") {
+      let list = pantry().filter((i) => db.kind[i] !== "batch");
+      let r = document.createElement("div");
+      r.className = "item";
+      r.innerHTML =
+        choose(
+          "Ingredient",
+          options(list, (i) => label(i) + " · " + amount(i)),
+        ) +
+        field("Amount used", "q", q, 0.001) +
+        B("Remove", "this.parentNode.remove()");
+      if (j !== "" && !list.includes(+j))
+        r.insertAdjacentHTML(
+          "afterbegin",
+          "<p>Out of stock · " + E(label(j)) + " — replace or remove</p>",
+        );
+      r.querySelector("select").value = j;
+      document.querySelector("#ingredients").append(r);
+    }
+    function recipe(i = -1) {
+      let r = db.recipes[i];
       show(
-        ["Log food", "Add groceries", "Remove stock"][mode],
-        select("Food", "i", choices()) +
-          "<p id=info></p>" +
-          field("Quantity in selected unit", "q", "", 0.01) +
-          (mode === 1
-            ? "<p>Existing stock only. For paid items use Groceries.</p>"
-            : mode === 2
-              ? select("Reason", "why", ["Shared", "Waste", "Correction"])
-              : select("Source", "source", ["Home", "Away from home"]) +
-                select("Hunger before eating", "h", [
-                  "Skip",
-                  "Low",
-                  "Moderate",
-                  "High",
-                ])) +
-          B("＋ New food", "product()"),
+        r ? "Edit recipe" : "New recipe",
+        txt("Dish name", "title") +
+          "<p>Choose pantry ingredients in their listed units. Saving leaves your stock unchanged.</p><div id=ingredients></div>" +
+          B("＋ Ingredient", "ingredient()") +
+          field("Total cooked weight without pot (g)", "w", r?.w || "", 0.1),
         (o) => {
-          let j = +o.i,
-            q = +o.q,
-            [n, b, u, ...m] = db.food[j],
-            s = db.stock[j],
-            delta = 0;
-          if (mode === 1) delta = q;
-          else if (mode === 2 || (!+o.source && s != null)) {
-            if ((s || 0) < q)
-              return alert("Insufficient tracked stock. Add groceries first.");
-            delta = -q;
+          let used = {};
+          for (let row of modal.querySelectorAll("#ingredients .item")) {
+            let j = row.querySelector("select").value;
+            used[j] = (used[j] || 0) + Number(row.querySelector("input").value);
           }
-          if (delta) db.stock[j] = rounding((s || 0) + delta);
-          add({
-            name:
-              n +
-              " · " +
-              q +
+          if (!Object.keys(used).length)
+            return alert("Add pantry ingredients first.");
+          db.recipes[i < 0 ? db.recipes.length : i] = {
+            title: o.title,
+            used,
+            w: +o.w,
+          };
+          save();
+        },
+        "Save recipe",
+      );
+      modal.querySelector("[name=title]").value = r?.title || "";
+      if (r) Object.entries(r.used).forEach(([j, q]) => ingredient(j, q));
+      else ingredient();
+    }
+    function debit(used) {
+      for (let [j, q] of Object.entries(used))
+        if (qty(q) > qty(db.stock[j] || 0)) {
+          alert(
+            "Need " +
+              qty(q) +
               " " +
-              u +
-              (mode === 2
-                ? " · " + ["Shared", "Waste", "Correction"][o.why]
-                : ""),
+              db.food[j][2] +
+              " of " +
+              label(j) +
+              ". Available " +
+              amount(j) +
+              ". Check Groceries or existing stock.",
+          );
+          return false;
+        }
+      for (let [j, q] of Object.entries(used))
+        db.stock[j] = qty(db.stock[j] - q);
+      return true;
+    }
+    function storeBatch(i) {
+      let r = db.recipes[i];
+      show(
+        "Cook for later",
+        "<h2>" +
+          E(r.title) +
+          "</h2><p>Deduct the full recipe now. Log portions later from Pantry in Meals.</p>" +
+          field("Actual finished grams", "w", r.w, 0.1) +
+          select("Storage", "cold", ["Fridge or freezer", "Other"]),
+        (o) => {
+          if (!debit(r.used)) return;
+          let j = db.food.length,
+            w = +o.w;
+          db.food.push([
+            r.title,
+            100,
+            "g",
+            ...nutrition(r.used).map((v) => (100 * v) / w),
+          ]);
+          db.stock[j] = w;
+          db.kind[j] = "batch";
+          tab = 0;
+          add({
+            type: "batch",
             j,
-            delta,
-            adjust: mode === 1,
-            cost: +o.cost || 0,
-            type: mode ? "stock" : "meal",
-            m: mode ? null : m.map((v) => (v * q) / b),
-            h: +o.h || 0,
+            w,
+            title: r.title,
+            used: r.used,
+            place: +o.cold ? "Prepared" : "Fridge or freezer",
+            name: r.title + " · " + w + " g",
           });
         },
+        "Cook & store",
       );
-      let f = modal.querySelector("form"),
-        s = f.elements.i;
-      s.value = i;
-      s.onchange = () => {
-        let [n, b, u, k, p, c, t] = db.food[s.value];
-        f.elements.q.value = b;
-        document.querySelector("#info").textContent =
-          k.toFixed(0) +
-          " kcal · " +
-          rounding(p) +
-          " g protein per " +
-          rounding(b) +
-          " " +
-          u +
-          " · Stock " +
-          (db.stock[s.value] ?? "untracked") +
-          (s.value === "0"
-            ? " · 510 mg sodium per 90 g. Log extra packing oil separately."
-            : "");
-      };
-      s.onchange();
     }
+    function meal(s = 0) {
+      show(
+        "Log a meal",
+        select("Meal", "slot", slots) +
+          '<label>Time<input required type=time name=time value="' +
+          new Date(Date.now() + 10800000).toISOString().slice(11, 16) +
+          '"></label><p>Use Pantry for leftovers, Fresh recipe to deduct ingredients, or Away for food you received and ate immediately.</p><div id=plate></div>' +
+          B("＋ Add another item", "component()") +
+          "<p id=preview></p>",
+        (o) => {
+          let result = calculate();
+          if (!result || !debit(result.used)) return;
+          let slot = slots[o.slot];
+          add({
+            type: "meal",
+            slot,
+            time: o.time,
+            name: slot + " · " + o.time + " · " + result.items.join(" + "),
+            m: result.m,
+            usedMeal: result.used,
+          });
+        },
+        "Log meal",
+      );
+      modal.querySelector("[name=slot]").selectedIndex = s;
+      component();
+    }
+    function component() {
+      let r = document.createElement("div");
+      r.className = "item";
+      r.innerHTML =
+        select("Source", "source", [
+          "Pantry",
+          "Fresh recipe",
+          "Away / gift eaten now",
+        ]) +
+        "<div class=pick></div>" +
+        field("Amount", "q", "", 0.001) +
+        B("Remove", "this.parentNode.remove();calculate()");
+      document.querySelector("#plate").append(r);
+      let source = r.querySelector("select"),
+        pick = r.querySelector(".pick"),
+        input = r.querySelector("input");
+      source.onchange = () => {
+        let mode = +source.value;
+        let list =
+          mode === 1
+            ? options(
+                db.recipes.map((_, i) => i),
+                (i) => db.recipes[i].title,
+              )
+            : options(
+                mode === 0
+                  ? pantry()
+                  : ids().filter((j) => db.kind[j] !== "batch"),
+                (j) =>
+                  label(j) + " · " + (mode === 0 ? amount(j) : db.food[j][2]),
+              );
+        pick.innerHTML =
+          choose(mode === 1 ? "Recipe" : "Food", list) +
+          (mode === 2
+            ? B("New food", "newItem('outside',this.parentNode)") +
+              "<p>Chapati is an estimate. For a wrap, add chapati and egg separately.</p>"
+            : "") +
+          (!list
+            ? "<p>No items here yet. Add stock or save a recipe first.</p>"
+            : "");
+        input.value = "";
+        pick.querySelector("select").onchange = (e) => {
+          let j = e.target.value;
+          if (!j) {
+            input.value = "";
+            calculate();
+            return;
+          }
+          let a = mode === 1 ? db.recipes[j] : null;
+          input.parentNode.firstChild.textContent =
+            "Amount eaten (" + (a ? "g" : db.food[j][2]) + ")";
+          input.value = a
+            ? a.w
+            : mode === 0
+              ? Math.min(db.stock[j], db.food[j][1])
+              : db.food[j][1];
+          calculate();
+        };
+        calculate();
+      };
+      source.onchange();
+      input.oninput = calculate;
+    }
+    function calculate() {
+      let m = [0, 0, 0, 0],
+        used = {},
+        items = [],
+        preview = document.querySelector("#preview");
+      for (let r of modal.querySelectorAll("#plate>.item")) {
+        let mode = +r.querySelector("select").value,
+          j = r.querySelector(".pick select").value,
+          q = +r.querySelector("input").value;
+        if (!j || !q) {
+          preview.textContent = "Choose a food and amount for each row.";
+          return;
+        }
+        let a = mode === 1 ? db.recipes[j] : null,
+          raw = a
+            ? Object.fromEntries(
+                Object.entries(a.used).map(([k, v]) => [k, (v * q) / a.w]),
+              )
+            : { [j]: q };
+        if (mode !== 2)
+          for (let [k, v] of Object.entries(raw)) used[k] = (used[k] || 0) + v;
+        let values = nutrition(raw);
+        m = m.map((v, i) => v + values[i]);
+        items.push(
+          (a ? a.title : label(j)) + " " + q + " " + (a ? "g" : db.food[j][2]),
+        );
+      }
+      preview.textContent =
+        summary(m) +
+        (Object.keys(used).length
+          ? " · Deduct " +
+            Object.entries(used)
+              .map(([k, v]) => label(k) + " " + qty(v) + " " + db.food[k][2])
+              .join(", ")
+          : "");
+      if (items.length) return { used, items, m };
+    }
+    function diary() {
+      return (
+        slots
+          .map((n, i) => {
+            let ls = logs().filter((l) => l.slot === n);
+            return (
+              "<div class=item>" +
+              B(n + "　＋", "meal(" + i + ")", "active") +
+              (ls.length ? entries(ls) : "") +
+              "</div>"
+            );
+          })
+          .join("") +
+        entries(logs().filter((l) => l.m && !l.slot)).replace(
+          "<p>No entries yet.</p>",
+          "",
+        )
+      );
+    }
+
     let tab = 0;
-    const tabs = ["Pantry", "Groceries", "Cook", "Storage", "History"];
+    const tabs = ["Pantry", "Groceries", "Cook", "Meals", "History"];
     function kitchen(t) {
       tab = t;
       render();
@@ -595,30 +979,7 @@
         })
         .filter((l) => l.j != null);
     }
-    const stockLine = (j, l) =>
-      "<div class=item><div class=row><b>" +
-      E(db.food[j][0]) +
-      "</b><b>" +
-      rounding(db.stock[j]) +
-      " " +
-      E(db.food[j][2]) +
-      "</b></div>" +
-      (l
-        ? "<p>" +
-          E(l.place) +
-          " · " +
-          rounding(l.w / (l.parts || 1)) +
-          " g per portion · " +
-          fmt(db.food[j][3]) +
-          " kcal / 100 g</p>"
-        : "") +
-      '<div class="group wrap">' +
-      B("Eat", "food(" + j + ")", "active") +
-      B("Share / discard", "adjust(" + j + ")") +
-      (l
-        ? B("Edit batch", "cook(" + db.logs.indexOf(l) + ",true)")
-        : B("Set amount", "adjust(" + j + ",2)")) +
-      "</div></div>";
+
     function kitchenView(spent) {
       let bs = batches(),
         map = new Map(bs.map((l) => [l.j, l])),
@@ -639,29 +1000,22 @@
       if (tab === 0)
         return (
           html +
-          '<section><h2>On hand now</h2><p>Ingredients and cooked food. Add existing supplies for free or record a purchase in Groceries.</p><div class="group wrap">' +
-          B("Add existing stock", "food(0,1)", "primary") +
-          B("New food", "product()") +
-          B("Shop", "kitchen(1)") +
-          "</div>" +
-          items.map((j) => stockLine(j, map.get(j))).join("") +
-          "</section><details><summary>Food library · includes items you don’t own</summary>" +
-          db.food
+          "<section><h2>Existing stock</h2>" +
+          (items
             .map(
-              ([n, b, u, k], i) =>
-                '<div class="row item">' +
-                E(n) +
-                " · " +
-                fmt(k) +
-                " kcal / " +
-                b +
-                " " +
-                E(u) +
-                B("Add stock", "food(" + i + ",1)") +
-                "</div>",
+              (j) =>
+                '<button class="row item" style="width:100%" onclick="detail(' +
+                j +
+                ')"><span>' +
+                E(label(j)) +
+                "</span><span>" +
+                E(amount(j)) +
+                "</span></button>",
             )
-            .join("") +
-          "</details>"
+            .join("") ||
+            "<p>No stock yet. Add groceries or record a gift.</p>") +
+          B("＋ Add existing stock", "incoming(true)", "active") +
+          "</section>"
         );
       if (tab === 1) {
         let trips = Map.groupBy
@@ -689,8 +1043,24 @@
           fmt(Math.abs(budget() - spent)) +
           (spent > budget() ? " over" : " left") +
           '</h2><div class="group wrap">' +
-          B("New shopping trip", "trip()", "primary") +
-          B("Scan receipt", "trip(true)", "active") +
+          B("New shopping trip", "incoming()", "primary") +
+          B("New food", "newItem()", "active") +
+          "</div><details><summary>Grocery library</summary>" +
+          catalog()
+            .map(
+              (i) =>
+                "<div class=item>" +
+                E(label(i)) +
+                "<p>Per " +
+                db.food[i][1] +
+                " " +
+                E(db.food[i][2]) +
+                " · " +
+                summary(db.food[i].slice(3)) +
+                "</p></div>",
+            )
+            .join("") +
+          "</details><div>" +
           "</div></section><h2>Shopping trips</h2>" +
           ([...trips.values()]
             .reverse()
@@ -711,46 +1081,100 @@
       if (tab === 2)
         return (
           html +
-          '<section><h2>What are you cooking?</h2><div class="group wrap">' +
-          B("New recipe", "cook()", "primary") +
-          B("New ingredient", "product()") +
-          "</div></section><h2>Cook again</h2>" +
-          ([...new Map(bs.map((l) => [l.title, l])).values()]
+          "<section><div class=row><h2>My recipes</h2>" +
+          B("New recipe", "recipe()", "primary") +
+          "</div><p>Save ingredients once. Log a fresh portion in Meals, or cook the full batch for later. Portion suggestions use a third of your daily energy target as a guide.</p></section>" +
+          db.recipes
             .map(
-              (l) =>
-                "<section><b>" +
-                E(l.title) +
-                "</b><p>" +
-                Object.entries(l.used)
+              (r, i) =>
+                "<article class=item><h2>" +
+                E(r.title) +
+                "</h2>" +
+                r.w +
+                " g · " +
+                summary(nutrition(r.used)) +
+                "<p>" +
+                Object.entries(r.used)
                   .map(
-                    ([i, q]) =>
-                      q + " " + E(db.food[i][2]) + " " + E(db.food[i][0]),
+                    ([j, q]) => E(label(j)) + " " + q + " " + E(db.food[j][2]),
                   )
                   .join(", ") +
                 "</p>" +
-                B("Use recipe", "cook(" + db.logs.indexOf(l) + ")", "active") +
-                "</section>",
+                portion(r) +
+                '<div class="group wrap">' +
+                B("Edit recipe", "recipe(" + i + ")") +
+                B("Cook for later", "storeBatch(" + i + ")", "active") +
+                "</div></article>",
             )
-            .join("") ||
-            "<p>Your recipes are saved automatically when you finish cooking.</p>")
+            .join("")
         );
       if (tab === 3)
         return (
           html +
-          "<section><h2>Prepared food</h2><p>These amounts also appear in Pantry. Eating or sharing updates both places.</p>" +
-          (items
-            .filter((j) => map.has(j))
-            .map((j) => stockLine(j, map.get(j)))
-            .join("") || "<p>No cooked portions left.</p>") +
+          "<section><h2>Meals</h2><p>Choose any combination. Leave a meal blank if you skipped it.</p>" +
+          diary() +
           "</section>"
         );
+
       return (
         html +
         "<section><h2>Kitchen history</h2>" +
+        B("Share, discard or correct", "changeStock()", "active") +
         historyRows(
           db.logs.filter((l) => ["stock", "batch"].includes(l.type)),
         ) +
         "</section>"
+      );
+    }
+    function correctBatch(i) {
+      const l = db.logs[i],
+        j = l.j;
+      if (j == null || l.place === "Eaten" || db.logs.some((x) => x.used?.[j]))
+        return alert(
+          "This older batch is linked to another recipe or was eaten in full. Undo the linked meal first if applicable.",
+        );
+      show(
+        "Correct " + E(l.title),
+        Object.entries(l.used)
+          .map(([k, q]) =>
+            field(E(label(k) + " (" + db.food[k][2] + ")"), "a" + k, q),
+          )
+          .join("") +
+          field("Finished grams", "w", l.w, 0.1) +
+          "<p>Updates this batch and logged portions only. Edit the saved recipe separately in Cook.</p>",
+        (o) => {
+          let used = {},
+            diff = {},
+            w = +o.w,
+            remaining = db.stock[j] + w - l.w;
+          if (remaining < 0)
+            return alert("More than this amount has already been used.");
+          for (let [k, q] of Object.entries(l.used)) {
+            used[k] = +o["a" + k];
+            if (l.debits && l.debits[k] == null && q !== used[k])
+              return alert(
+                "This ingredient was not tracked in the original batch.",
+              );
+            if (!l.debits || l.debits[k] != null) diff[k] = used[k] - q;
+          }
+          if (!Object.values(used).some(Boolean))
+            return alert("Keep at least one ingredient.");
+          if (!debit(diff)) return;
+          let a = db.food[j],
+            m = nutrition(used).map((v) => (100 * v) / w);
+          for (let x of db.logs)
+            if (x.m) {
+              let grams =
+                x.usedMeal?.[j] || (x.j === j && x.delta < 0 ? -x.delta : 0);
+              if (grams)
+                x.m = x.m.map((v, k) => v + (grams * (m[k] - a[3 + k])) / 100);
+            }
+          db.food[j] = [l.title, 100, "g", ...m];
+          db.stock[j] = qty(remaining);
+          Object.assign(l, { used, w, name: l.title + " · " + w + " g" });
+          save();
+        },
+        "Update batch",
       );
     }
     function historyRows(ls) {
@@ -770,7 +1194,7 @@
               B(
                 "Edit",
                 l.type === "batch"
-                  ? "cook(" + i + ",true)"
+                  ? "correctBatch(" + i + ")"
                   : "editStock(" + i + ")",
                 "active",
               ) +
@@ -788,6 +1212,17 @@
           db.budget[month()] = +o.v;
           save();
         },
+      );
+    }
+    function changeStock() {
+      show(
+        "Choose stock",
+        choose(
+          "On hand",
+          options(pantry(), (i) => label(i) + " · " + amount(i)),
+        ),
+        () => adjust(+modal.querySelector("select").value),
+        "Continue",
       );
     }
     function adjust(j, s = 0) {
@@ -859,291 +1294,7 @@
         },
       );
     }
-    function cook(idx = -1, edit = false) {
-      let l = db.logs[idx],
-        old = edit ? l : null;
-      show(
-        edit ? "Edit batch" : "Cook & save recipe",
-        txt("Dish", "title") +
-          "<p>Use the listed units. Only recorded stock is deducted.</p><div id=ingredients></div>" +
-          B("＋ Ingredient", "ingredient()") +
-          B("New ingredient", "inlineFood()") +
-          field("Finished grams without pot", "w", l?.w || "", 1) +
-          field("Equal portions", "parts", l?.parts || 1, 1) +
-          "<p id=portion></p>" +
-          select("Where will it go?", "place", [
-            "Fridge",
-            "Freezer",
-            "Prepared",
-            "Eat it all now",
-          ]) +
-          "<p>For a partial serving, store the batch and tap Eat in Storage.</p>",
-        (o) => {
-          let used = {},
-            debits = {},
-            m = [0, 0, 0, 0],
-            stock = { ...db.stock },
-            places = ["Fridge", "Freezer", "Prepared", "Eaten"];
-          if (!Number.isInteger(+o.parts))
-            return alert("Choose whole portions.");
-          for (let r of modal.querySelectorAll("#ingredients .item")) {
-            let j = r.querySelector("select").value;
-            used[j] = (used[j] || 0) + Number(r.querySelector("input").value);
-          }
-          if (!Object.keys(used).length) return alert("Add ingredients.");
-          for (let [j, q] of Object.entries(old?.debits || {})) stock[j] += q;
-          for (let [j, q] of Object.entries(used)) {
-            let [n, b, u, ...a] = db.food[j];
-            if (
-              stock[j] != null &&
-              (!old || old.debits?.[j] != null || !old.used[j])
-            ) {
-              if (stock[j] < q)
-                return alert(
-                  "Only " + stock[j] + " " + u + " of " + n + " available.",
-                );
-              stock[j] -= q;
-              debits[j] = q;
-            }
-            m = m.map((v, k) => v + (a[k] * q) / b);
-          }
-          let j = old?.j ?? db.food.length,
-            w = +o.w,
-            d = old?.d || day,
-            now = o.place === "3";
-          let eaten = old
-            ? old.w - stock[j] - (old.place === "Eaten" ? old.w : 0)
-            : 0;
-          if (eaten > w || (now && eaten > 0))
-            return alert(
-              "Some portions already left this batch. Undo those entries first.",
-            );
-          if (old && db.logs.some((x) => x.used?.[j]))
-            return alert(
-              "This batch is an ingredient in another recipe. Update that recipe first.",
-            );
-          stock[j] = now ? 0 : w - eaten;
-          let record = {
-            type: "batch",
-            j,
-            title: o.title,
-            d,
-            used,
-            debits,
-            w,
-            parts: +o.parts,
-            place: places[o.place],
-            name: o.title + " · " + w + " g",
-          };
-          db.stock = stock;
-          db.food[j] = [
-            o.title + " · " + d,
-            100,
-            "g",
-            ...m.map((v) => (v * 100) / w),
-          ];
-          if (old) db.logs[idx] = record;
-          else db.logs.push(record);
-          db.logs = db.logs.filter((x) => x.instant !== j);
-          for (let x of db.logs)
-            if (x.type === "meal" && x.j === j && x.delta < 0)
-              x.m = m.map((v) => (v * -x.delta) / w);
-          if (now)
-            db.logs.push({
-              instant: j,
-              type: "meal",
-              m,
-              d,
-              name: o.title + " · whole batch",
-            });
-          tab = now ? 2 : 3;
-          save();
-        },
-        edit ? "Save corrections" : "Finish cooking",
-      );
-      let f = modal.querySelector("form");
-      f.elements.title.value = l?.title || "";
-      f.elements.place.value = Math.max(
-        0,
-        ["Fridge", "Freezer", "Prepared", "Eaten"].indexOf(l?.place),
-      );
-      for (let [j, q] of Object.entries(l?.used || { 0: "" })) ingredient(j, q);
-      f.oninput = () =>
-        (document.querySelector("#portion").textContent =
-          rounding(f.elements.w.value / f.elements.parts.value) +
-          " g per portion");
-      f.oninput();
-    }
-    function ingredient(j = 0, q = "") {
-      let r = document.createElement("div");
-      r.className = "item";
-      r.innerHTML =
-        select(
-          "Ingredient",
-          "ing",
-          db.food.map(([n, b, u]) => n + " (" + u + ")"),
-        ) +
-        field("Amount", "qty", q, 0.01) +
-        B("Remove", "this.parentNode.remove()");
-      r.querySelector("select").value = j;
-      document.querySelector("#ingredients").append(r);
-    }
-    function inlineFood(){
-      const d=document.createElement('dialog')
-      document.body.append(d)
-      d.innerHTML='<h2>New food</h2><form>'+txt('Name and brand','n')+txt('Unit (g, ml or piece)','u')+field('Serving size','q',100,.01)+macros()+'<button class=primary>Save food</button></form>'+B('Cancel','this.closest("dialog").close()')
-      d.onclose=()=>d.remove()
-      d.querySelector('form').onsubmit=e=>{
-        e.preventDefault()
-        let o=Object.fromEntries(new FormData(e.target)),j=db.food.push([o.n,+o.q,o.u,...nums(o)])-1
-        localStorage.strive=JSON.stringify(db)
-        modal.querySelectorAll('.item select').forEach(s=>s.add(new Option(o.n+' ('+o.u+')',j)))
-        d.close()
-      }
-      d.showModal()
-    }
-    function trip(scan = false) {
-      show(
-        "Review shopping trip",
-        '<p>Keep only your groceries. Check each match, total quantity and line price before confirming. Two 500 ml bottles count as 1000 ml.</p><label>Photo of receipt<input type=file accept="image/*" onchange="scanPhoto(this)"></label><p id=statusText></p><div id=lines></div>' +
-          B("＋ Add item", "line()") +
-          B("New food", "inlineFood()") +
-          "<h2 id=total></h2>",
-        () => {
-          let rows = Array.from(modal.querySelectorAll("#lines .item"));
-          if (!rows.length) return alert("Add at least one item.");
-          let trip = Date.now();
-          for (let r of rows) {
-            let j = +r.querySelector("select").value,
-              q = +r.querySelector("input").value,
-              cost = +r.querySelector(".price").value;
-            db.stock[j] = (db.stock[j] || 0) + q;
-            db.logs.push({
-              trip,
-              type: "stock",
-              d: day,
-              j,
-              delta: q,
-              cost,
-              name: db.food[j][0] + " · " + q + " " + db.food[j][2],
-            });
-          }
-          save();
-        },
-        "Confirm & update pantry",
-      );
-      modal.oninput = tripTotal;
-      if (scan) modal.querySelector("[type=file]").click();
-      else line();
-    }
-    function tripTotal() {
-      let t = document.querySelector("#total");
-      if (t)
-        t.textContent =
-          "Trip total · KSh " +
-          rounding(
-            [...modal.querySelectorAll(".price")].reduce(
-              (s, e) => s + Number(e.value),
-              0,
-            ),
-          );
-    }
-    function line(raw = "", price = "") {
-      let r = document.createElement("div");
-      r.className = "item";
-      r.innerHTML =
-        "<b>" +
-        E(raw) +
-        "</b>" +
-        select(
-          "Match to food",
-          "match",
-          db.food.map(([n, b, u]) => n + " (" + u + ")"),
-        ) +
-        field("Total quantity", "amount", "", 0.01) +
-        field("Line price (KSh)", "price", price) +
-        B("Remove", "this.parentNode.remove();tripTotal()");
-      let s = r.querySelector("select");
-      s.required = true;
-      s.add(new Option("Choose a food", ""), 0);
-      let j = db.food.findIndex(([n]) =>
-        raw
-          .toLowerCase()
-          .includes(n.split(" · ")[0].split(" ").pop().toLowerCase()),
-      );
-      s.value = j < 0 ? "" : j;
-      let match = raw.match(
-        /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(ml|kg|g|l|pcs?)\b/i,
-      );
-      if (match && j >= 0) {
-        let u = match[3].toLowerCase(),
-          target = db.food[j][2];
-        if (
-          u === target ||
-          (u === "kg" && target === "g") ||
-          (u === "l" && target === "ml") ||
-          (u.startsWith("pc") && target === "egg")
-        )
-          r.querySelector("input").value =
-            (match[1] || 1) * match[2] * (["kg", "l"].includes(u) ? 1000 : 1);
-      }
-      r.querySelector("[name=price]").className = "price";
-      document.querySelector("#lines").append(r);
-      tripTotal();
-    }
-    async function scanPhoto(el) {
-      if (!el.files.length) return;
-      let status = document.querySelector("#statusText"),
-        btn = modal.querySelector(".primary"),
-        worker;
-      status.textContent =
-        "Reading on this device. First scan downloads the reader…";
-      btn.disabled = el.disabled = true;
-      try {
-        if (!window.Tesseract)
-          await new Promise((ok, no) => {
-            let s = document.createElement("script");
-            s.src = "ocr/tesseract.min.js";
-            s.onload = ok;
-            s.onerror = no;
-            document.head.append(s);
-          });
-        let base = new URL("ocr/", location.href).href;
-        worker = await Tesseract.createWorker("eng", 1, {
-          workerPath: base + "worker.min.js",
-          corePath: base + "tesseract-core-lstm.wasm.js",
-          langPath: base.slice(0, -1),
-          gzip: false,
-        });
-        let { data } = await worker.recognize(el.files[0]);
-        if (!status.isConnected) return;
-        let count = 0;
-        for (let text of data.text.split("\n")) {
-          let m = text
-            .replaceAll(",", "")
-            .match(/^(.+?\D)\s+(\d+(?:\.\d{1,2})?)\s*[A-Z]?\s*$/i);
-          if (m && !/total|change|cash|tax|vat|balance|mpesa/i.test(m[1])) {
-            line(m[1], m[2]);
-            count++;
-          }
-        }
-        status.textContent =
-          count +
-          " possible items. Check missing items and discounts against your receipt.";
-        let details = document.createElement("details");
-        details.innerHTML =
-          '<summary>Read extracted text</summary><p style="white-space:pre-wrap">' +
-          E(data.text) +
-          "</p>";
-        status.after(details);
-      } catch {
-        status.textContent =
-          "Could not read the photo. Retry online or add items manually.";
-      } finally {
-        btn.disabled = el.disabled = false;
-        worker?.terminate();
-      }
-    }
+
     function measurements() {
       let a = db.logs
         .filter((l) => l.type === "body")
@@ -1191,28 +1342,7 @@
           (f.elements.km.parentNode.hidden = f.elements.s.value === "2");
         return;
       }
-      if (k === "outside")
-        return show(
-          "Estimated meal",
-          "<p>For meals away from home. Give the meal a name and estimate its calories. Leave unknown macros blank. This won’t deduct pantry supplies.</p>" +
-            txt("Meal, e.g. Sunday lunch", "n") +
-            field("Estimated kcal", "0") +
-            names
-              .slice(1)
-              .map((n, i) =>
-                field(n + " (g, optional)", i + 1).replace("required", ""),
-              )
-              .join(""),
-          (o) =>
-            add({
-              name:
-                o.n +
-                " · estimated" +
-                (nums(o).some(Number.isNaN) ? " · partial macros" : ""),
-              type: "meal",
-              m: nums(o).map((v) => v || 0),
-            }),
-        );
+
       if (k === "body")
         return show(
           "Body check-in",
@@ -1263,6 +1393,8 @@
       };
     function remove(i) {
       let l = db.logs[i];
+      for (let [j, q] of Object.entries(l.usedMeal || {}))
+        db.stock[j] = qty((db.stock[j] || 0) + q);
       if (l.instant != null) {
         let b = batches().find((x) => x.j === l.instant);
         b.place = "Prepared";
@@ -1383,7 +1515,7 @@
       Math.min(100, (v / g) * 100) +
       '%"></div></div>';
     function render() {
-      batches();
+      prepare();
       let titles = ["Today", "Kitchen", "Activity", "Progress"],
         a = logs(),
         week = db.logs.filter((l) => l.d <= day && l.d > shift(day, -7)),
@@ -1408,7 +1540,7 @@
         .join("");
       actions.innerHTML =
         B(I("Settings") + "<span hidden>Settings</span>", "settings()") +
-        B(I("Plus") + "Log food", "food()", "primary");
+        B(I("Plus") + "Log food", "meal()", "primary");
       actions.firstChild.title = "Settings";
       app.innerHTML =
         "<div class=row><h1>" +
@@ -1509,16 +1641,19 @@
             )
             .join("") +
           "</div><div class=grid><article><div class=row><h2>Food diary</h2>" +
-          B("Eat out", "quick('outside')") +
-          "</div><p>Record what you ate here. Cooking alone doesn’t count. Missing macros count as zero in totals.</p>" +
-          B("＋ Log a food", "food()", "active") +
-          entries(a.filter((l) => l.m)) +
+          "</div>" +
+          diary() +
           "</article><article class=coach><h2>" +
           I("Sparkles") +
           " &nbsp; Strive coach</h2>" +
           (idea
             ? "In your kitchen, try " +
-              idea.map((i) => choices()[i]).join(" with ") +
+              idea
+                .map(
+                  (i) =>
+                    E(label(i)) + " " + db.food[i][1] + " " + E(db.food[i][2]),
+                )
+                .join(" with ") +
               ". That combination provides about " +
               rounding(idea.reduce((s, i) => s + db.food[i][4], 0)) +
               " g protein."
