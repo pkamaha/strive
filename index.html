@@ -557,7 +557,13 @@
         localStorage.strive = JSON.stringify(db);
         d.close();
         if (target) {
-          for (let s of modal.querySelectorAll(".pick select"))
+          for (let s of modal.querySelectorAll(
+            target.closest("#ingredients")
+              ? "#ingredients select"
+              : target.closest("#plate")
+                ? ".away select"
+                : ".pick select",
+          ))
             s.add(new Option(o.n + " (" + o.u + ")", j));
           let s = target.querySelector("select");
           s.value = j;
@@ -696,7 +702,7 @@
       );
     }
     function ingredient(j = "", q = "") {
-      let list = pantry().filter((i) => db.kind[i] !== "batch");
+      let list = ids().filter((i) => db.kind[i] !== "batch");
       let r = document.createElement("div");
       r.className = "item";
       r.innerHTML =
@@ -704,7 +710,8 @@
           "Ingredient",
           options(list, (i) => label(i) + " · " + amount(i)),
         ) +
-        field("Amount used", "q", q, 0.001) +
+        B("＋ New ingredient", "newItem('',this.parentNode)", "active") +
+        field("Amount required", "q", q, 0.001) +
         B("Remove", "this.parentNode.remove()");
       if (j !== "" && !list.includes(+j))
         r.insertAdjacentHTML(
@@ -712,6 +719,12 @@
           "<p>Out of stock · " + E(label(j)) + " — replace or remove</p>",
         );
       r.querySelector("select").value = j;
+      r.querySelector("select").onchange = (e) => {
+        const id = e.target.value;
+        r.querySelector("input").parentNode.firstChild.textContent =
+          "Amount required" + (id ? " (" + db.food[id][2] + ")" : "");
+      };
+      r.querySelector("select").dispatchEvent(new Event("change"));
       document.querySelector("#ingredients").append(r);
     }
     function recipe(i = -1) {
@@ -719,9 +732,9 @@
       show(
         r ? "Edit recipe" : "New recipe",
         txt("Dish name", "title") +
-          "<p>Choose pantry ingredients in their listed units. Saving leaves your stock unchanged.</p><div id=ingredients></div>" +
+          "<p>Choose from the library, even with zero on hand. Stock is checked when cooking or logging a fresh portion.</p><div id=ingredients></div>" +
           B("＋ Ingredient", "ingredient()") +
-          field("Total cooked weight without pot (g)", "w", r?.w || "", 0.1),
+          field("Expected cooked weight without pot (g)", "w", r?.w || "", 0.1),
         (o) => {
           let used = {};
           for (let row of modal.querySelectorAll("#ingredients .item")) {
@@ -729,7 +742,7 @@
             used[j] = (used[j] || 0) + Number(row.querySelector("input").value);
           }
           if (!Object.keys(used).length)
-            return alert("Add pantry ingredients first.");
+            return alert("Include at least one ingredient.");
           db.recipes[i < 0 ? db.recipes.length : i] = {
             title: o.title,
             used,
@@ -743,22 +756,26 @@
       if (r) Object.entries(r.used).forEach(([j, q]) => ingredient(j, q));
       else ingredient();
     }
+    function shortage(used) {
+      return Object.entries(used)
+        .filter(([j, q]) => qty(q) > qty(db.stock[j] || 0))
+        .map(
+          ([j, q]) =>
+            label(j) +
+            " · " +
+            qty(q - (db.stock[j] || 0)) +
+            " " +
+            db.food[j][2] +
+            " short",
+        )
+        .join(", ");
+    }
     function debit(used) {
-      for (let [j, q] of Object.entries(used))
-        if (qty(q) > qty(db.stock[j] || 0)) {
-          alert(
-            "Need " +
-              qty(q) +
-              " " +
-              db.food[j][2] +
-              " of " +
-              label(j) +
-              ". Available " +
-              amount(j) +
-              ". Check Groceries or existing stock.",
-          );
-          return false;
-        }
+      const missing = shortage(used);
+      if (missing) {
+        alert("Insufficient pantry stock. " + missing);
+        return false;
+      }
       for (let [j, q] of Object.entries(used))
         db.stock[j] = qty(db.stock[j] - q);
       return true;
@@ -843,6 +860,7 @@
         input = r.querySelector("input");
       source.onchange = () => {
         let mode = +source.value;
+        pick.classList.toggle("away", mode === 2);
         let list =
           mode === 1
             ? options(
@@ -859,8 +877,8 @@
         pick.innerHTML =
           choose(mode === 1 ? "Recipe" : "Food", list) +
           (mode === 2
-            ? B("New food", "newItem('outside',this.parentNode)") +
-              "<p>Chapati is an estimate. For a wrap, add chapati and egg separately.</p>"
+            ? B("New food", "newItem('',this.parentNode)") +
+              "<p>Eating a gift now? Choose the food or tap New food to save its nutrition once. Only the diary changes. For an unlabelled dish, use a reliable estimate and include “estimate” in its name.</p>"
             : "") +
           (!list
             ? "<p>No items here yet. Add stock or save a recipe first.</p>"
@@ -923,6 +941,8 @@
               .map(([k, v]) => label(k) + " " + qty(v) + " " + db.food[k][2])
               .join(", ")
           : "");
+      if (shortage(used))
+        preview.textContent += ". Missing stock · " + shortage(used);
       if (items.length) return { used, items, m };
     }
     function diary() {
@@ -1101,6 +1121,9 @@
                   .join(", ") +
                 "</p>" +
                 portion(r) +
+                "<p><b>" +
+                E(shortage(r.used) || "Ready to cook") +
+                "</b></p>" +
                 '<div class="group wrap">' +
                 B("Edit recipe", "recipe(" + i + ")") +
                 B("Cook for later", "storeBatch(" + i + ")", "active") +
@@ -1437,6 +1460,31 @@
     }
     const month = () => day.slice(0, 7),
       budget = () => db.budget[month()] ?? 4000;
+    window.addEventListener("storage", (e) => {
+      if (e.key === "strive" && e.newValue === null) location.reload();
+    });
+    function resetScreen() {
+      show(
+        "Reset Strive on this device?",
+        "<p>This permanently removes all Strive entries in this browser, including measurements, meals, activity, purchases, stock, custom foods, recipes and settings. Built-in foods and default targets return. It also clears real entries mixed in with tests.</p>" +
+          B("Export backup first", "backup()", "active") +
+          '<label>Type RESET to continue<input required name=confirmReset autocomplete=off autocapitalize=characters pattern="RESET"></label>' +
+          B("Cancel", "modal.close()"),
+        (o) => {
+          if (
+            o.confirmReset !== "RESET" ||
+            !confirm(
+              "Erase all local Strive data now? This cannot be undone without a backup.",
+            )
+          )
+            return;
+          localStorage.removeItem("strive");
+          location.reload();
+        },
+        "Erase all Strive data",
+      );
+      modal.querySelector("button.primary").style.background = "#963728";
+    }
     function settings() {
       show(
         "Daily targets",
@@ -1448,7 +1496,8 @@
           ) +
           "<p>Stored in this browser only. Backups include private measurements. Keep them secure.</p>" +
           B("Export backup", "backup()") +
-          '<label>Restore backup<input type=file accept=".json" onchange="restore(this)"></label>',
+          '<label>Restore backup<input type=file accept=".json" onchange="restore(this)"></label>' +
+          B("Reset Strive…", "resetScreen()"),
         (o) => {
           db.goals = nums(o);
           db.budget[month()] = +o.budget;
