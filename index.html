@@ -341,6 +341,28 @@
         justify-content: space-between;
       }
     }
+    .dish {
+      width: 100%;
+      justify-content: flex-start;
+      border-radius: 0;
+      padding: 18px 0;
+      border-bottom: 1px solid #e2ebe4;
+      overflow-wrap: anywhere;
+    }
+    #oilbox {
+      padding: 12px;
+      background: #f7f5ed;
+      border-radius: 16px;
+    }
+    @media (max-width: 960px) {
+      nav button {
+        padding: 8px 6px;
+        font-size: 12px;
+      }
+      nav {
+        gap: 1px;
+      }
+    }
   </style>
   <header>
     <strong><span style="color: #69a074">◢</span> strive</strong>
@@ -511,6 +533,16 @@
         ).values(),
       ];
       db.kind ??= {};
+      if (!db.rawSeed) {
+        for (let food of [
+          ["Plantain · raw peeled", 100, "g", 122, 1.3, 32, 0.4],
+          ["Rice · dry", 100, "g", 365, 7, 80, 0.7],
+          ["Spaghetti · dry", 100, "g", 371, 13, 75, 1.5],
+          ["Spaghetti · boiled", 100, "g", 158, 5.8, 31, 0.9],
+        ])
+          if (!db.food.some((a) => a[0] === food[0])) db.food.push(food);
+        db.rawSeed = true;
+      }
       db.cold ??= {};
       if (!db.snackSeed) {
         db.kind[db.food.length] = "outside";
@@ -727,13 +759,460 @@
       r.querySelector("select").dispatchEvent(new Event("change"));
       document.querySelector("#ingredients").append(r);
     }
-    function recipe(i = -1) {
+    const methods = [
+      "Other / mixed",
+      "Boiled or hydrated",
+      "Pan-fried / stir-fried",
+      "Air-fried",
+      "Deep-fried",
+      "Stewed",
+    ];
+    function methodControls(r) {
+      return (
+        select("Preparation", "method", methods) +
+        "<p>Use weights that match the ingredient names. Water changes the final weight without adding calories. Weigh peeled plantains raw, or use dry rice or pasta before boiling.</p>" +
+        select("Oil accounting", "account", [
+          "No extra oil / already in ingredients",
+          "Count all added oil",
+          "Estimate oil retained after frying",
+        ]) +
+        "<div id=oilbox><label>Oil<select name=oil>" +
+        options(
+          catalog().filter((i) => /oil|huile/i.test(label(i))),
+          (i) => label(i) + " (" + db.food[i][2] + ")",
+        ) +
+        "</select></label><p>Leave this oil out of the ingredient rows. Use the same unit throughout.</p>" +
+        field("Oil added", "poured", r?.oil?.poured ?? "", 0.001) +
+        "<div id=loss>" +
+        field(
+          "Leftover oil, including any discarded",
+          "leftover",
+          r?.oil?.leftover ?? 0,
+        ) +
+        field(
+          "Other losses (spills, paper, pan)",
+          "losses",
+          r?.oil?.losses ?? 0,
+        ) +
+        "<p>If you only know the retained estimate, enter that as oil added and leave both losses at zero. The difference is approximate. Log discarded oil separately under History.</p></div><b id=oilnote></b></div>"
+      );
+    }
+    function initMethod(r) {
+      let f = modal.querySelector("form"),
+        e = f.elements;
+      e.method.value = r?.method ?? 0;
+      e.account.value = r?.oil?.account ?? 0;
+      if (r?.oil) e.oil.value = r.oil.j;
+      function update() {
+        let a = +e.account.value;
+        f.querySelector("#oilbox").hidden = !a;
+        f.querySelector("#loss").hidden = a !== 2;
+        e.poured.disabled = !a;
+        e.leftover.disabled = e.losses.disabled = a !== 2;
+        let q = retain(e.poured.value, e.leftover.value, e.losses.value, a);
+        f.querySelector("#oilnote").textContent =
+          q < 0
+            ? "Check your oil quantities"
+            : qty(q) +
+              " " +
+              db.food[e.oil.value][2] +
+              " counted for nutrition. Stock also deducts other losses.";
+      }
+      e.method.onchange = () => {
+        if (+e.method.value === 4) e.account.value = 2;
+        update();
+      };
+      f.oninput = update;
+      e.account.onchange = update;
+      update();
+    }
+    const retain = (p, l, x, a) => +p - (+a === 2 ? +l + +x : 0);
+    function oilStock(used, oil, factor = 1) {
+      const need = { ...used };
+      if (oil?.account === 2) {
+        used[oil.j] = (used[oil.j] || 0) + oil.losses * factor;
+        need[oil.j] = used[oil.j] + oil.leftover * factor;
+      }
+      return need;
+    }
+    function required(r) {
+      return oilStock({ ...r.used }, r.oil);
+    }
+    function recipeDetails(i) {
+      let r = db.recipes[i],
+        m = nutrition(r.used);
+      show(
+        E(r.title),
+        "<p>" +
+          E(methods[r.method || 0]) +
+          " · " +
+          r.w +
+          " g cooked</p><section>" +
+          Object.entries(r.used)
+            .map(
+              ([j, q]) =>
+                '<div class="row item">' +
+                E(label(j)) +
+                "<b>" +
+                qty(q) +
+                " " +
+                E(db.food[j][2]) +
+                "</b></div>",
+            )
+            .join("") +
+          "</section>" +
+          (r.oil
+            ? "<p>Oil counted · " +
+              r.oil.kept +
+              " " +
+              E(db.food[r.oil.j][2]) +
+              " of " +
+              r.oil.poured +
+              " added</p>"
+            : "") +
+          "<h2>Entire dish</h2>" +
+          summary(m) +
+          "<p>Per 100 g · " +
+          summary(m.map((n) => (100 * n) / r.w)) +
+          "</p><section>" +
+          portion(r) +
+          "<small>Split based on one third of your daily energy target.</small></section><b>" +
+          E(shortage(required(r)) || "Ready to cook") +
+          '</b><div class="group wrap">' +
+          B("Edit recipe", "recipe(" + i + ")") +
+          B("Save a variation", "recipe(" + i + ",true)") +
+          B("Cook for later", "storeBatch(" + i + ")", "primary") +
+          "</div>",
+      );
+    }
+    let view = 0;
+    function coachTab(i) {
+      view = i;
+      render();
+    }
+    function recent(n = 7) {
+      return db.logs.filter((l) => l.d > shift(day, -n) && l.d <= day);
+    }
+    function plan() {
+      const stock = { ...db.stock },
+        choices = [],
+        recentMeals = recent().filter((l) => l.m),
+        days = new Set(recentMeals.map((l) => l.d)).size;
+      let proteinFocus =
+        days >= 3 &&
+        recentMeals.reduce((s, l) => s + l.m[1], 0) / days < db.goals[1];
+      function offer(title, used, where, priority = 0, oil, scale) {
+        let m = nutrition(used);
+        if (m[0] > 0)
+          choices.push({
+            title,
+            used,
+            where,
+            m,
+            priority,
+            need: oilStock(used, oil, scale),
+          });
+      }
+      const all = [0, 1, 2],
+        main = [1, 2];
+      for (let r of db.recipes) {
+        let parts = Math.max(
+          1,
+          Math.ceil(nutrition(r.used)[0] / (db.goals[0] / 3)),
+        );
+        offer(
+          r.title + " · " + rounding(r.w / parts) + " g fresh",
+          Object.fromEntries(
+            Object.entries(r.used).map(([j, q]) => [j, q / parts]),
+          ),
+          all,
+          2,
+          r.oil,
+          1 / parts,
+        );
+      }
+      for (let j of pantry()) {
+        let n = label(j),
+          [, b, u, k] = db.food[j];
+        if (db.kind[j] === "batch") {
+          let q = Math.min(
+            stock[j],
+            Math.max(1, Math.floor((600 * b) / Math.max(1, k))),
+          );
+          offer(n + " · " + q + " g stored", { [j]: q }, all, 3);
+        } else if (
+          /apple|banana|orange|yogh?urt|milk|mango|pear|avocado/i.test(n) &&
+          !/oil|powder|flour/i.test(n)
+        ) {
+          let q = Math.min(stock[j], b);
+          offer(n + " · " + q + " " + u, { [j]: q }, [3]);
+        }
+      }
+      offer("One boiled egg", { 2: 1 }, [3]);
+      offer("Two boiled eggs and an apple", { 2: 2, 6: 150 }, [0]);
+      offer("Two eggs with boiled plantain", { 2: 2, 9: 180 }, all);
+      offer("Sardines with cooked rice", { 0: 90, 3: 180 }, main);
+      offer("Beans and rice · 200 g each, cooked", { 8: 200, 3: 200 }, all);
+      offer("Two eggs and cooked beans", { 2: 2, 8: 180 }, all);
+      offer("Apple and milk smoothie", { 6: 150, 1: 250 }, [0]);
+      let counts = new Map(),
+        daysList = [];
+      for (let d = 0; d < 7; d++) {
+        let date = shift(day, d),
+          rows = [];
+        for (let i = 0; i < 4; i++) {
+          let eaten = recentMeals.filter(
+            (l) => l.d === date && l.slot === slots[i],
+          );
+          if (eaten.length) {
+            rows.push({
+              done: true,
+              title:
+                "Logged · " +
+                fmt(eaten.reduce((s, l) => s + l.m[0], 0)) +
+                " kcal",
+            });
+            continue;
+          }
+          let score = (x) =>
+            x.priority +
+            (proteinFocus ? Math.min(4, x.m[1] / 8) : 0) -
+            4 * (counts.get(x.title) || 0) -
+            Math.abs(x.m[0] - (i === 3 ? 160 : 550)) / 400;
+          let pick = choices
+            .filter(
+              (x) =>
+                x.where.includes(i) &&
+                Object.entries(x.need).every(
+                  ([j, q]) => q <= (stock[j] || 0) + 1e-8,
+                ),
+            )
+            .sort((a, b) => score(b) - score(a))[0];
+          if (pick) {
+            for (let [j, q] of Object.entries(pick.used))
+              stock[j] = Math.max(0, stock[j] - q);
+            counts.set(pick.title, (counts.get(pick.title) || 0) + 1);
+          }
+          rows.push(pick);
+        }
+        daysList.push({ date, rows });
+      }
+      return { daysList, stock, proteinFocus };
+    }
+    function review() {
+      let a = recent(),
+        byDay = Array.from({ length: 7 }, (_, i) =>
+          a.filter((l) => l.d === shift(day, -i)),
+        );
+      let water = byDay.map((ls) => sum(ls, "water")).filter(Boolean),
+        sleep = byDay.map((ls) => sum(ls, "sleep")).filter(Boolean),
+        mean = (v) => v.reduce((s, n) => s + n, 0) / v.length;
+      let meals = byDay.filter((ls) => ls.some((l) => l.m)),
+        sessions = a.filter((l) => l.type === "walk");
+      let rows = [
+        [
+          "Creatine",
+          byDay.filter((ls) => ls.some((l) => l.type === "creatine")).length +
+            " / 7 days recorded",
+        ],
+        [
+          "Water",
+          water.length
+            ? fmt(mean(water)) +
+              " ml average · " +
+              water.filter((v) => v >= 2000).length +
+              " of " +
+              water.length +
+              " logged days at 2 L or more"
+            : "No water entries",
+        ],
+        [
+          "Sleep",
+          sleep.length
+            ? rounding(mean(sleep)) +
+              " h average over " +
+              sleep.length +
+              " nights"
+            : "No sleep entries",
+        ],
+        [
+          "Movement",
+          sessions.length + " sessions · " + sum(sessions, "t") + " min",
+        ],
+        [
+          "Meals",
+          meals.length
+            ? summary(
+                names.map((_, i) =>
+                  mean(
+                    meals.map((ls) =>
+                      ls.reduce((s, l) => s + (l.m?.[i] || 0), 0),
+                    ),
+                  ),
+                ),
+              ) +
+              " daily over " +
+              meals.length +
+              " logged days"
+            : "No meals logged",
+        ],
+      ];
+      let text =
+        "<section><h2>Last 7 days</h2>" +
+        rows
+          .map(
+            ([k, v]) =>
+              "<div class=item><b>" + k + "</b><p>" + v + "</p></div>",
+          )
+          .join("") +
+        "<p>Missing logs can skew averages. " +
+        (sleep.length >= 3 && mean(sleep) < 7
+          ? "Sleep averages below seven hours. Consider an earlier bedtime before training."
+          : "") +
+        "</p></section>";
+      let body = recent(56)
+        .filter((l) => l.type === "body")
+        .sort((a, b) => a.d.localeCompare(b.d));
+      return (
+        text +
+        "<section><h2>Measurements · 8 weeks</h2>" +
+        ["Weight", "Waist", "Hip", "Thigh"]
+          .map((k) => {
+            let data = new Map(
+              body
+                .filter((l) => l.name.startsWith(k))
+                .map((l) => [l.d, parseFloat(l.name.split(" · ")[1])]),
+            );
+            let ar = [...data],
+              last = ar.at(-1),
+              unit = k === "Weight" ? " kg" : " cm";
+            if (!last) return "<p>" + k + " · No readings</p>";
+            let span = (Date.parse(last[0]) - Date.parse(ar[0][0])) / 86400000;
+            let delta = last[1] - ar[0][1];
+            let out =
+              "<div class=item><b>" +
+              k +
+              " · " +
+              last[1] +
+              unit +
+              "</b><p>" +
+              last[0] +
+              (span
+                ? " · " +
+                  (delta > 0 ? "+" : "") +
+                  rounding(delta) +
+                  unit +
+                  " over " +
+                  span +
+                  " days"
+                : "") +
+              "</p>";
+            if (ar.length >= 4 && span >= 21) {
+              let trend = (28 * delta) / span;
+              out +=
+                "<p>If that pace continued for four weeks, around " +
+                rounding(last[1] + trend) +
+                unit +
+                ". This is a rough extrapolation, not a target.</p>";
+            } else
+              out +=
+                "<p>Four readings spanning three weeks needed for an outlook.</p>";
+            return out + "</div>";
+          })
+          .join("") +
+        "</section>"
+      );
+    }
+    function coach() {
+      let menu =
+        '<div class="group wrap tabs">' +
+        ["Daily", "7 days", "Review"]
+          .map((s, i) =>
+            B(s, "coachTab(" + i + ")", view === i ? "primary" : ""),
+          )
+          .join("") +
+        "</div>";
+      if (view === 2) return menu + review();
+      let { daysList, stock, proteinFocus } = plan(),
+        missing = db.recipes
+          .map((r) => [r.title, shortage(required(r))])
+          .filter((x) => x[1]);
+      let low = pantry().filter((i) => stock[i] < db.food[i][1]);
+      return (
+        menu +
+        "<section class=coach><h2>" +
+        (pantry().length ? "Ideas from your pantry" : "Your pantry is empty") +
+        "</h2><p>" +
+        (proteinFocus
+          ? "Protein has averaged below your goal on logged days, so higher-protein options get priority. "
+          : "") +
+        "Suggestions refresh when stock changes. Only logging uses food. These ideas may cover just part of a meal. Check leftovers are safe before eating.</p>" +
+        B("Open pantry", "tab=0;go(1)") +
+        "</section>" +
+        (pantry().length
+          ? daysList
+              .slice(0, view ? 7 : 1)
+              .map(
+                ({ date, rows }) =>
+                  '<article style="margin-bottom:12px"><h2>' +
+                  new Date(date).toLocaleDateString("en-GB", {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "short",
+                  }) +
+                  "</h2>" +
+                  rows
+                    .map(
+                      (r, i) =>
+                        "<div class=item><b>" +
+                        slots[i] +
+                        "</b><p>" +
+                        (r
+                          ? E(r.title) +
+                            (r.done
+                              ? ""
+                              : "<br>" +
+                                fmt(r.m[0]) +
+                                " kcal · " +
+                                rounding(r.m[1]) +
+                                " g protein")
+                          : "No matching option left") +
+                        "</p></div>",
+                    )
+                    .join("") +
+                  "</article>",
+              )
+              .join("")
+          : "") +
+        "<section><h2>Pantry outlook</h2><p>Below one reference serving after following all seven days</p>" +
+        (low
+          .map(
+            (i) =>
+              "<div class=item>" +
+              E(label(i)) +
+              " · " +
+              rounding(stock[i]) +
+              " " +
+              E(db.food[i][2]) +
+              " left</div>",
+          )
+          .join("") || "None projected") +
+        "<h2>Missing for full recipes now</h2>" +
+        (missing
+          .map(([n, v]) => "<b>" + E(n) + "</b><p>" + E(v) + "</p>")
+          .join("") || "No shortages identified") +
+        "</section>"
+      );
+    }
+
+    function recipe(i = -1, copy = false) {
       let r = db.recipes[i];
       show(
-        r ? "Edit recipe" : "New recipe",
+        copy ? "Save a variation" : r ? "Edit recipe" : "New recipe",
         txt("Dish name", "title") +
           "<p>Choose from the library, even with zero on hand. Stock is checked when cooking or logging a fresh portion.</p><div id=ingredients></div>" +
           B("＋ Ingredient", "ingredient()") +
+          methodControls(r) +
           field("Expected cooked weight without pot (g)", "w", r?.w || "", 0.1),
         (o) => {
           let used = {};
@@ -743,17 +1222,44 @@
           }
           if (!Object.keys(used).length)
             return alert("Include at least one ingredient.");
-          db.recipes[i < 0 ? db.recipes.length : i] = {
+          let base = { ...used },
+            oil = null;
+          if (+o.account) {
+            let j = o.oil,
+              kept = qty(retain(o.poured, o.leftover, o.losses, o.account));
+            if (kept < 0) return alert("Oil losses exceed oil added.");
+            if (used[j])
+              return alert(
+                "Remove the duplicate oil ingredient before saving.",
+              );
+            oil = {
+              j,
+              kept,
+              account: +o.account,
+              poured: +o.poured,
+              leftover: +o.leftover || 0,
+              losses: +o.losses || 0,
+            };
+            if (kept) used[j] = kept;
+          }
+          db.recipes[copy || i < 0 ? db.recipes.length : i] = {
             title: o.title,
             used,
+            base,
+            oil,
+            method: +o.method,
             w: +o.w,
           };
           save();
         },
         "Save recipe",
       );
-      modal.querySelector("[name=title]").value = r?.title || "";
-      if (r) Object.entries(r.used).forEach(([j, q]) => ingredient(j, q));
+      modal.querySelector("[name=title]").value = copy
+        ? r.title + " variation"
+        : r?.title || "";
+      initMethod(r);
+      if (r)
+        Object.entries(r.base || r.used).forEach(([j, q]) => ingredient(j, q));
       else ingredient();
     }
     function shortage(used) {
@@ -790,7 +1296,10 @@
           field("Actual finished grams", "w", r.w, 0.1) +
           select("Storage", "cold", ["Fridge or freezer", "Other"]),
         (o) => {
-          if (!debit(r.used)) return;
+          let outgoing = { ...r.used },
+            missing = shortage(oilStock(outgoing, r.oil));
+          if (missing) return alert("Insufficient pantry stock. " + missing);
+          if (!debit(outgoing)) return;
           let j = db.food.length,
             w = +o.w;
           db.food.push([
@@ -907,6 +1416,7 @@
       input.oninput = calculate;
     }
     function calculate() {
+      let reserved = {};
       let m = [0, 0, 0, 0],
         used = {},
         items = [],
@@ -927,6 +1437,11 @@
             : { [j]: q };
         if (mode !== 2)
           for (let [k, v] of Object.entries(raw)) used[k] = (used[k] || 0) + v;
+        if (a?.oil?.account === 2) {
+          let oil = a.oil;
+          used[oil.j] = (used[oil.j] || 0) + (oil.losses * q) / a.w;
+          reserved[oil.j] = (reserved[oil.j] || 0) + (oil.leftover * q) / a.w;
+        }
         let values = nutrition(raw);
         m = m.map((v, i) => v + values[i]);
         items.push(
@@ -941,8 +1456,12 @@
               .map(([k, v]) => label(k) + " " + qty(v) + " " + db.food[k][2])
               .join(", ")
           : "");
-      if (shortage(used))
-        preview.textContent += ". Missing stock · " + shortage(used);
+      let need = { ...used };
+      for (let [j, q] of Object.entries(reserved)) need[j] += q;
+      if (shortage(need)) {
+        preview.textContent += ". Missing stock · " + shortage(need);
+        return;
+      }
       if (items.length) return { used, items, m };
     }
     function diary() {
@@ -1103,33 +1622,11 @@
           html +
           "<section><div class=row><h2>My recipes</h2>" +
           B("New recipe", "recipe()", "primary") +
-          "</div><p>Save ingredients once. Log a fresh portion in Meals, or cook the full batch for later. Portion suggestions use a third of your daily energy target as a guide.</p></section>" +
-          db.recipes
-            .map(
-              (r, i) =>
-                "<article class=item><h2>" +
-                E(r.title) +
-                "</h2>" +
-                r.w +
-                " g · " +
-                summary(nutrition(r.used)) +
-                "<p>" +
-                Object.entries(r.used)
-                  .map(
-                    ([j, q]) => E(label(j)) + " " + q + " " + E(db.food[j][2]),
-                  )
-                  .join(", ") +
-                "</p>" +
-                portion(r) +
-                "<p><b>" +
-                E(shortage(r.used) || "Ready to cook") +
-                "</b></p>" +
-                '<div class="group wrap">' +
-                B("Edit recipe", "recipe(" + i + ")") +
-                B("Cook for later", "storeBatch(" + i + ")", "active") +
-                "</div></article>",
-            )
-            .join("")
+          "</div>" +
+          (db.recipes
+            .map((r, i) => B(E(r.title), "recipeDetails(" + i + ")", "dish"))
+            .join("") || "<p>Save your first dish, even before you shop.</p>") +
+          "</section>"
         );
       if (tab === 3)
         return (
@@ -1565,7 +2062,7 @@
       '%"></div></div>';
     function render() {
       prepare();
-      let titles = ["Today", "Kitchen", "Activity", "Progress"],
+      let titles = ["Today", "Kitchen", "Coach", "Activity", "Progress"],
         a = logs(),
         week = db.logs.filter((l) => l.d <= day && l.d > shift(day, -7)),
         total = (a, i) => a.reduce((s, l) => s + (l.m?.[i] || 0), 0),
@@ -1580,8 +2077,15 @@
       nav.innerHTML = titles
         .map((t, i) =>
           B(
-            I(["House", "CookingPot", "Activity", "ChartNoAxesCombined"][i]) +
-              t,
+            I(
+              [
+                "House",
+                "CookingPot",
+                "Sparkles",
+                "Activity",
+                "ChartNoAxesCombined",
+              ][i],
+            ) + t,
             "go(" + i + ")",
             page === i ? "active" : "",
           ),
@@ -1604,12 +2108,7 @@
         (day < today() ? B(I("ChevronRight"), "change(1)") : "") +
         "</div></div>";
       if (!page) {
-        let idea = [
-          [0, 3],
-          [2, 9],
-          [8, 3],
-          [1, 6],
-        ].find((pair) => pair.every((i) => db.stock[i] >= db.food[i][1]));
+        let idea = plan().daysList[0].rows.find((x) => x && !x.done);
         app.innerHTML +=
           '<div class=grid><article class=hero><svg viewBox="0 0 560 260" preserveAspectRatio="none"><rect width="560" height="260" fill="#12483b"/><circle cx="462" cy="80" r="42" fill="#f5ce81"/><path fill="#578c71" d="M180 260L385 109 411 119 493 65 560 115V260"/><path fill="#36735b" d="M130 260L352 140 397 156 466 113 560 167V260"/><path fill="#235c49" d="M0 260Q174 240 350 186T560 140V260"/><path fill="#0d392f" d="M0 250Q300 205 360 222T560 170V260H0"/><path fill="#0d392f" transform="translate(366 233) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(373 232.93194444444444) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(380 232.7277777777778) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(387 232.3875) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(394 231.9111111111111) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(401 231.29861111111111) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(408 230.55) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(415 229.6652777777778) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(422 228.64444444444445) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(429 227.4875) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(436 226.19444444444446) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(443 224.76527777777778) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(450 223.2) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(457 221.4986111111111) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(464 219.6611111111111) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(471 217.6875) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(478 215.57777777777778) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(485 213.33194444444445) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(492 210.95) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(499 208.43194444444444) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(506 205.77777777777777) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(513 202.9875) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(520 200.0611111111111) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(527 196.9986111111111) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(534 193.8) scale(0.74)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(541 190.46527777777777) scale(0.3)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(548 186.99444444444444) scale(0.41)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(555 183.3875) scale(0.52)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/><path fill="#0d392f" transform="translate(562 179.64444444444445) scale(0.63)" d="M0 -62L-10 -34H-6L-15 -17H-10L-19 0H19L10 -17H15L6 -34H10Z"/></svg><div><b>Daily energy</b><br><span class=big>' +
           fmt(Math.abs(left)) +
@@ -1696,20 +2195,9 @@
           I("Sparkles") +
           " &nbsp; Strive coach</h2>" +
           (idea
-            ? "In your kitchen, try " +
-              idea
-                .map(
-                  (i) =>
-                    E(label(i)) + " " + db.food[i][1] + " " + E(db.food[i][2]),
-                )
-                .join(" with ") +
-              ". That combination provides about " +
-              rounding(idea.reduce((s, i) => s + db.food[i][4], 0)) +
-              " g protein."
-            : m[1] >= g[1]
-              ? "You’ve reached your protein goal. Check how hungry you feel before deciding your next portion."
-              : "One drained tin of your sardines provides 20 g protein and 200 kcal. Add stock to your kitchen for suggestions from what you have.") +
-          B("View kitchen →", "go(1)") +
+            ? E(idea.title) + " · " + fmt(idea.m[0]) + " kcal"
+            : "Open Coach for your meal ideas and weekly review.") +
+          B("Open coach →", "go(2)") +
           "</article></div><section><h2>Habit log</h2>" +
           entries(
             a.filter((l) => ["water", "sleep", "creatine"].includes(l.type)),
@@ -1717,7 +2205,8 @@
           "</section>";
       }
       if (page === 1) app.innerHTML += kitchenView(spent);
-      if (page === 2)
+      if (page === 2) app.innerHTML += coach();
+      if (page === 3)
         app.innerHTML +=
           "<section><h2>Last seven days</h2>" +
           sum(week, "t") +
@@ -1725,7 +2214,7 @@
           B("＋ Add session", "quick('walk')", "primary") +
           entries(week.filter((l) => l.type === "walk")) +
           "</section>";
-      if (page === 3)
+      if (page === 4)
         app.innerHTML +=
           measurements() +
           "<section><h2>Seven-day review</h2><p>" +
