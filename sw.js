@@ -1,5 +1,5 @@
 const prefix = 'strive:' + self.registration.scope + ':'
-const version = prefix + '6'
+const version = prefix + '7'
 const home = new URL('index.html', self.registration.scope).href
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(version)

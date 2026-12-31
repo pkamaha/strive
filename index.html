@@ -526,6 +526,8 @@
     const label = (j) => db.food[j][0].replace(/ · \d{4}-\d\d-\d\d$/, "");
     const amount = (j) => qty(db.stock[j] || 0) + " " + db.food[j][2];
     function prepare() {
+      db.hidden ??= {};
+      db.roles ??= {};
       let bs = batches();
       db.recipes ??= [
         ...new Map(
@@ -551,7 +553,7 @@
       }
       for (let l of bs) db.kind[l.j] = "batch";
     }
-    const ids = () => db.food.map((a, i) => i);
+    const ids = () => db.food.map((a, i) => i).filter((i) => !db.hidden[i]);
     const pantry = () => ids().filter((j) => db.stock[j] > 0);
     const catalog = () => ids().filter((j) => !db.kind[j]);
     const options = (a, f) =>
@@ -576,6 +578,7 @@
         txt("Unit, e.g. g, ml or piece", "u") +
         field("Quantity on the nutrition label", "q", 100, 0.01) +
         macros() +
+        select("Coach food type", "role", types) +
         B("Cancel", 'this.closest("dialog").close()') +
         "<button class=primary>Save to library</button></form>";
       d.onclose = () => d.remove();
@@ -586,6 +589,7 @@
         if (!o.n.trim() || !o.u.trim()) return alert("Enter a name and unit.");
         db.food.push([o.n.trim(), +o.q, o.u.trim(), ...nums(o)]);
         db.kind[j] = kind;
+        db.roles[j] = +o.role;
         localStorage.strive = JSON.stringify(db);
         d.close();
         if (target) {
@@ -604,6 +608,150 @@
       };
       d.showModal();
     }
+    const types = [
+      "Auto",
+      "Recipe ingredient only",
+      "Fruit",
+      "Milk",
+      "Yoghurt",
+      "Eggs",
+      "Bread / chapati",
+      "Oats",
+      "Rice · dry",
+      "Rice · cooked",
+      "Pasta · dry",
+      "Beans · cooked",
+      "Sardines · drained",
+      "Raw plantain",
+      "Boiled plantain",
+      "Potato · raw",
+      "Vegetable",
+      "Chicken · raw",
+      "Ready snack",
+      "Prepared meal",
+      "Beans · dry",
+      "Pasta · cooked",
+    ];
+    function role(i) {
+      const n = label(i).toLowerCase();
+      if (db.kind[i] === "batch") return 19;
+      if (db.roles[i]) return db.roles[i];
+      const rules = [
+        [
+          /raw milk|unpasteuri|uncooked chicken stock|leaf|leaves|bitter|okong|okra|okok|bong|\beru\b|ndol|dried|powder|flour|oil|season|spice|sauce|cream|juice|paste|butter|chips|stock cube|coconut|condensed|garri|gari|syrup|flavouring/,
+          1,
+        ],
+        [/yog[hu]*rt|yoghurt|yogurt|yogourt|mala\b/, 4],
+        [/\beggs?\b/, 5],
+        [/\bmilk\b|maziwa/, 3],
+        [/plantain|matoke/, /boil|\bcooked/.test(n) ? 14 : 13],
+        [/apple|banana|mango|orange|pear|watermelon|avocado|papaya|pawpaw/, 2],
+        [/bread|chapati/, 6],
+        [/\boats?\b|oatmeal/, 7],
+        [/\brice\b|mchele/, /\bcooked|boiled/.test(n) ? 9 : 8],
+        [/spaghetti|pasta|macaroni/, /\bcooked|boiled/.test(n) ? 21 : 10],
+        [/beans|ndengu|lentil/, /boiled|\bcooked|canned/.test(n) ? 11 : 20],
+        [/sardine/, 12],
+        [/potato|viazi/, 15],
+        [/carrot|cabbage|tomato|sukuma|broccoli/, 16],
+        [/chicken breast|boneless chicken/, 17],
+        [/biscuits?|crackers?/, 18],
+      ];
+      return rules.find(([re]) => re.test(n))?.[1] || 1;
+    }
+    function editFood(j) {
+      let [n, b, u, ...m] = db.food[j];
+      show(
+        "Edit food",
+        txt("Name and brand", "n") +
+          info +
+          txt("Unit", "u") +
+          field("Label quantity", "q", b, 0.01) +
+          macros() +
+          select("Coach food type", "role", types) +
+          "<p>Label edits apply to future meals and recipe calculations. Previously logged meals and cooked batches keep their recorded nutrition. Unit edits relabel existing quantities without conversion.</p>" +
+          B("Delete food", "deleteFood(" + j + ")"),
+        (o) => {
+          if (!o.n.trim() || !o.u.trim())
+            return alert("Enter a name and unit.");
+          if (
+            o.u.trim() !== u &&
+            !confirm(
+              "Change the unit label everywhere without converting quantities?",
+            )
+          )
+            return;
+          db.food[j] = [o.n.trim(), +o.q, o.u.trim(), ...nums(o)];
+          db.roles[j] = +o.role;
+          save();
+        },
+        "Save changes",
+      );
+      let f = modal.querySelector("form").elements;
+      f.n.value = n;
+      f.u.value = u;
+      f.role.value = db.roles[j] || 0;
+      m.forEach((v, k) => (f.namedItem(String(k)).value = v));
+    }
+    function deleteFood(j) {
+      if (db.stock[j] > 0)
+        return alert(
+          "Stock remains. Correct or delete the purchase in Groceries, or correct your stock in History first.",
+        );
+      if (db.recipes.some((r) => r.used[j] != null || +r.oil?.j === j))
+        return alert("Remove this food from saved recipes first.");
+      if (
+        confirm(
+          "Remove " +
+            label(j) +
+            " from the library? Existing records stay intact.",
+        )
+      ) {
+        db.hidden[j] = true;
+        save();
+      }
+    }
+    function deleteLine(i) {
+      let l = db.logs[i];
+      if (
+        confirm(
+          "Delete " +
+            l.name +
+            "? This reverses the stock change and any spending for this line only.",
+        )
+      )
+        remove(i);
+    }
+    function deleteRecipe(i) {
+      if (
+        confirm("Delete this recipe? Meals and cooked batches stay intact.")
+      ) {
+        db.recipes.splice(i, 1);
+        save();
+      }
+    }
+    function coachInventory() {
+      let items = pantry()
+        .filter((i) => db.kind[i] !== "batch")
+        .sort((a, b) => role(a) - role(b));
+      if (!items.length) return "";
+      return (
+        "<details><summary>Check food types · " +
+        items.length +
+        " items</summary><p>Tap to correct a match. Use prepared meals only for food ready to eat. Unrecognised foods and dried leaves are used only through recipes. If you enter packs, use the weight of one pack in g or ml for precise planning.</p>" +
+        items
+          .map((i) =>
+            B(
+              E(label(i)) + " · " + E(amount(i)) + " — " + E(types[role(i)]),
+              "editFood(" + i + ")",
+              "dish",
+            ),
+          )
+          .join("") +
+        "</details>"
+      );
+    }
+
     function detail(j) {
       let [n, b, u, ...m] = db.food[j],
         batch = batches().find((l) => l.j === j);
@@ -633,7 +781,14 @@
           rounding(m[0] / b) +
           " kcal per " +
           E(u) +
-          "</section><p>Log what you eat in Meals. Use History for sharing and corrections.</p>",
+          "</section>" +
+          (batch
+            ? ""
+            : B("Edit food", "editFood(" + j + ")", "active") +
+              "<p>Coach · " +
+              E(types[role(j)]) +
+              "</p>") +
+          historyRows(db.logs.filter((l) => l.type === "stock" && l.j === j)),
       );
     }
     function incoming(gift = false) {
@@ -880,6 +1035,7 @@
           E(shortage(required(r)) || "Ready to cook") +
           '</b><div class="group wrap">' +
           B("Edit recipe", "recipe(" + i + ")") +
+          B("Delete recipe", "deleteRecipe(" + i + ")") +
           B("Save a variation", "recipe(" + i + ",true)") +
           B("Cook for later", "storeBatch(" + i + ")", "primary") +
           "</div>",
@@ -903,7 +1059,7 @@
         recentMeals.reduce((s, l) => s + l.m[1], 0) / days < db.goals[1];
       function offer(title, used, where, priority = 0, oil, scale) {
         let m = nutrition(used);
-        if (m[0] > 0)
+        if (m[0] > 0 && m[0] <= db.goals[0] * 0.6)
           choices.push({
             title,
             used,
@@ -931,30 +1087,122 @@
           1 / parts,
         );
       }
-      for (let j of pantry()) {
-        let n = label(j),
-          [, b, u, k] = db.food[j];
-        if (db.kind[j] === "batch") {
-          let q = Math.min(
-            stock[j],
-            Math.max(1, Math.floor((600 * b) / Math.max(1, k))),
+      const groups = {};
+      for (let i of pantry()) (groups[role(i)] ??= []).push(i);
+      const portions = [
+        0, 0, 150, 250, 150, 1, 60, 50, 75, 180, 85, 180, 90, 180, 180, 250,
+        100, 150, 30, 250, 70, 180,
+      ];
+      function serving(j, type) {
+        let u = db.food[j][2].toLowerCase().trim();
+        if (/^(kg|kilograms?|l|litres?|liters?)$/.test(u))
+          return (type === 5 ? 55 : portions[type]) / 1000;
+        if (/^(g|gr|grams?|ml|millilit(res?|ers?))$/.test(u))
+          return type === 5 ? 55 : portions[type];
+        if (type === 19) return db.food[j][1];
+        return /^(pieces?|pcs?|eggs?|cups?|pots?|tubs?|slices?|tins?|cans?|units?|fruits?|apples?|bananas?|servings?|each|no|count)$/.test(
+          u,
+        )
+          ? 1
+          : 0;
+      }
+      function combine(
+        parts,
+        where,
+        action,
+        priority = 1,
+        acc = {},
+        names = [],
+      ) {
+        if (!parts.length) {
+          let title = action + " · " + names.join(" + ");
+          let familiar = recentMeals.some((l) =>
+            Object.keys(acc).every((j) => l.usedMeal?.[j]),
           );
-          offer(n + " · " + q + " g stored", { [j]: q }, all, 3);
-        } else if (
-          /apple|banana|orange|yogh?urt|milk|mango|pear|avocado/i.test(n) &&
-          !/oil|powder|flour/i.test(n)
-        ) {
-          let q = Math.min(stock[j], b);
-          offer(n + " · " + q + " " + u, { [j]: q }, [3]);
+          offer(title, acc, where, priority + (familiar ? 0.5 : 0));
+          return;
+        }
+        let [[type, count], ...rest] = parts;
+        for (let j of (groups[type] || []).slice(0, 12)) {
+          let q = qty(serving(j, type) * count);
+          if (q > stock[j] || q <= 0) continue;
+          combine(rest, where, action, priority, { ...acc, [j]: q }, [
+            ...names,
+            label(j) + " " + q + " " + db.food[j][2],
+          ]);
         }
       }
-      offer("One boiled egg", { 2: 1 }, [3]);
-      offer("Two boiled eggs and an apple", { 2: 2, 6: 150 }, [0]);
-      offer("Two eggs with boiled plantain", { 2: 2, 9: 180 }, all);
-      offer("Sardines with cooked rice", { 0: 90, 3: 180 }, main);
-      offer("Beans and rice · 200 g each, cooked", { 8: 200, 3: 200 }, all);
-      offer("Two eggs and cooked beans", { 2: 2, 8: 180 }, all);
-      offer("Apple and milk smoothie", { 6: 150, 1: 250 }, [0]);
+      for (let j of groups[19] || []) {
+        let q = Math.min(stock[j], serving(j, 19));
+        offer(
+          label(j) + " · " + q + " " + db.food[j][2] + " prepared",
+          { [j]: q },
+          all,
+          3,
+        );
+      }
+      for (let t of [2, 3, 4, 18]) combine([[t, 1]], [3], "Snack");
+      combine([[5, 1]], [3], "Boil egg");
+      combine([[5, 2]], [0], "Boil eggs", 0);
+      for (let t of [2, 6, 7]) {
+        for (let d of [3, 4])
+          combine(
+            [
+              [t, 1],
+              [d, 1],
+            ],
+            [0],
+            t === 7 ? "Cook oats in water, add dairy" : "Breakfast",
+            2,
+          );
+        if (t !== 7)
+          combine(
+            [
+              [5, 2],
+              [t, 1],
+            ],
+            [0],
+            "Boiled eggs with a side",
+            2,
+          );
+      }
+      for (let t of [6, 8, 9, 10, 13, 14, 15, 21]) {
+        for (let d of [5, 11, 12, 17, 20]) {
+          let action = [
+            "Serve",
+            "Serve",
+            "Serve",
+            "Serve",
+            "Serve",
+            "Boil eggs",
+            "Serve",
+            "Serve",
+            "Boil rice",
+            "Reheat rice",
+            "Boil pasta",
+            "Heat beans",
+            "Drain sardines",
+            "Boil plantain",
+            "Serve",
+            "Boil potatoes",
+            "Cook vegetables",
+            "Cook chicken thoroughly",
+            "Serve",
+            "Serve",
+            "Soak and fully cook beans",
+            "Reheat pasta",
+          ];
+          let steps =
+            [action[t], action[d]].filter((a) => a !== "Serve").join(" + ") ||
+            "Serve";
+          let base = [
+            [t, 1],
+            [d, d === 5 ? 2 : 1],
+          ];
+          combine(base, all, steps);
+          combine([...base, [16, 1]], main, steps + " with cooked veg", 2);
+        }
+      }
       let counts = new Map(),
         daysList = [];
       for (let d = 0; d < 7; d++) {
@@ -1148,8 +1396,17 @@
           : "") +
         "Suggestions refresh when stock changes. Only logging uses food. These ideas may cover just part of a meal. Check leftovers are safe before eating.</p>" +
         B("Open pantry", "tab=0;go(1)") +
+        coachInventory() +
+        "<p>" +
+        daysList
+          .slice(0, view ? 7 : 1)
+          .flatMap((d) => d.rows)
+          .filter((r) => r && !r.done).length +
+        " suggestions · " +
+        pantry().length +
+        " items on hand. Blank slots mean no matching combination remains. Check food types or save a recipe in Cook.</p>" +
         "</section>" +
-        (pantry().length
+        (pantry().length || view
           ? daysList
               .slice(0, view ? 7 : 1)
               .map(
@@ -1584,8 +1841,9 @@
           '</h2><div class="group wrap">' +
           B("New shopping trip", "incoming()", "primary") +
           B("New food", "newItem()", "active") +
-          "</div><details><summary>Grocery library</summary>" +
-          catalog()
+          "</div><details><summary>Food library · edit or delete</summary>" +
+          ids()
+            .filter((i) => db.kind[i] !== "batch")
             .map(
               (i) =>
                 "<div class=item>" +
@@ -1596,7 +1854,9 @@
                 E(db.food[i][2]) +
                 " · " +
                 summary(db.food[i].slice(3)) +
-                "</p></div>",
+                "</p>" +
+                B("Edit food", "editFood(" + i + ")", "active") +
+                "</div>",
             )
             .join("") +
           "</details><div>" +
@@ -1718,6 +1978,7 @@
                   : "editStock(" + i + ")",
                 "active",
               ) +
+              (l.type === "stock" ? B("Delete", "deleteLine(" + i + ")") : "") +
               "</div>"
             );
           })
@@ -1794,22 +2055,48 @@
           Math.abs(l.delta),
         ) +
           (l.delta > 0 && !l.adjust
-            ? field("Price (KSh)", "cost", l.cost || 0)
+            ? '<label>Product · same unit<select name=move><option value="' +
+              j +
+              '">' +
+              E(n) +
+              "</option>" +
+              options(
+                catalog().filter(
+                  (k) =>
+                    k !== j &&
+                    db.food[k][2].trim().toLowerCase() ===
+                      u.trim().toLowerCase(),
+                ),
+                (k) =>
+                  label(k) + " · " + db.food[k][1] + " " + u + " per label",
+              ) +
+              "</select></label>" +
+              field("Price (KSh)", "cost", l.cost || 0)
             : "") +
-          B("Undo entry", "remove(" + i + ")"),
+          B("Delete entry", "deleteLine(" + i + ")"),
         (o) => {
           let delta = (l.delta < 0 ? -1 : 1) * o.q;
-          if (db.stock[j] - l.delta + delta < 0)
-            return alert("Some of this stock was used already.");
-          db.stock[j] += delta - l.delta;
-          if (!delta) db.logs.splice(i, 1);
-          else
-            Object.assign(l, {
-              delta,
-              cost: +o.cost || 0,
-              name:
-                (l.adjust ? "Adjustment · " : "") + n + " · " + delta + " " + u,
-            });
+          if (!delta) return deleteLine(i);
+          const target = o.move == null ? j : Number(o.move);
+          const before = qty(db.stock[j] - l.delta);
+          if (qty(before + (target === j ? delta : 0)) < 0)
+            return alert(
+              "Some stock was used. Undo linked meals before moving or reducing this entry.",
+            );
+          db.stock[j] = before;
+          db.stock[target] = qty((db.stock[target] || 0) + delta);
+          Object.assign(l, {
+            delta,
+            j: target,
+            cost: +o.cost || 0,
+            name:
+              (l.adjust ? "Adjustment · " : "") +
+              label(target) +
+              " · " +
+              delta +
+              " " +
+              u,
+          });
           save();
         },
       );
@@ -1921,7 +2208,10 @@
         db.stock[l.instant] = b.w;
       }
       if (l.delta) {
-        if (db.stock[l.j] < l.delta) return alert("Stock already used.");
+        if (db.stock[l.j] < l.delta)
+          return alert(
+            "Part of this stock was used. Undo the linked meal or cooking changes before removing the purchase.",
+          );
         db.stock[l.j] -= l.delta;
       }
       db.logs.splice(i, 1);
